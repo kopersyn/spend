@@ -1,0 +1,131 @@
+from flask_sqlalchemy import SQLAlchemy
+from flask_login import UserMixin
+from datetime import datetime
+
+db = SQLAlchemy()
+
+
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+
+    username = db.Column(
+        db.String(100),
+        nullable=False,
+        unique=True
+    )
+
+    password_hash = db.Column(
+        db.String(200),
+        nullable=False
+    )
+
+    expenses = db.relationship(
+        "Expense",
+        backref="user",
+        lazy=True
+    )
+
+    categories = db.relationship(
+        "Category",
+        backref="user",
+        lazy=True
+    )
+
+    budgets = db.relationship(
+        "Budget",
+        backref="user",
+        lazy=True
+    )
+
+
+class Category(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+
+    name = db.Column(
+        db.String(100),
+        nullable=False
+    )
+
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("user.id"),
+        nullable=False
+    )
+
+
+class Expense(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+
+    amount = db.Column(
+        db.Float,
+        nullable=False
+    )
+
+    description = db.Column(
+        db.String(200)
+    )
+
+    date = db.Column(
+        db.Date,
+        nullable=False
+    )
+
+    created_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=datetime.utcnow
+    )
+
+    category_id = db.Column(
+        db.Integer,
+        db.ForeignKey("category.id"),
+        nullable=False
+    )
+
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("user.id"),
+        nullable=False
+    )
+
+    category = db.relationship(
+        "Category",
+        backref="expenses"
+    )
+
+
+class Budget(db.Model):
+    id = db.Column(
+        db.Integer,
+        primary_key=True
+    )
+
+    amount = db.Column(
+        db.Float,
+        nullable=False
+    )
+
+    year = db.Column(
+        db.Integer,
+        nullable=False
+    )
+
+    month = db.Column(
+        db.Integer,
+        nullable=False
+    )
+
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("user.id"),
+        nullable=False
+    )
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            "user_id",
+            "year",
+            "month",
+            name="unique_user_month_budget"
+        ),
+    )

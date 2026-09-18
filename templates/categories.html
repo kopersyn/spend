@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kategorie - Spend</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#111111">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Spend">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+</head>
+<body>
+<main class="app">
+    <header class="header">
+        <div>
+            <h1>Spend</h1>
+            <div class="header-user">
+                Cześć, {{ current_user.username }} 👋
+            </div>
+        </div>
+        <a href="{{ url_for('logout') }}" class="button button-secondary">
+            Wyloguj
+        </a>
+    </header>
+    <nav class="navigation">
+        <a href="{{ url_for('index') }}">Dashboard</a>
+        <a href="{{ url_for('categories') }}">Kategorie</a>
+        <a href="{{ url_for('stats') }}">Statystyki</a>
+        <a href="{{ url_for('account') }}">Konto</a>
+    </nav>
+    <section class="categories-page">
+        <div class="card">
+            <h2>Dodaj kategorię</h2>
+            <form action="{{ url_for('add_category') }}" method="POST" class="category-form">
+                <div class="form-group">
+                    <label for="name">Nazwa kategorii</label>
+                    <input type="text" id="name" name="name" maxlength="100" placeholder="Np. Hobby" required>
+                </div>
+                <button type="submit" class="button">
+                    Dodaj kategorię
+                </button>
+            </form>
+        </div>
+        <div class="card">
+            <h2>Moje kategorie</h2>
+            <div class="categories-list">
+                {% for category in categories %}
+                    <div class="category-item">
+                        <div class="category-item-name">
+                            {{ category.name }}
+                        </div>
+                        <form action="{{ url_for('delete_category', category_id=category.id) }}" method="POST">
+                            <button type="submit" class="button button-danger">
+                                Usuń
+                            </button>
+                        </form>
+                    </div>
+                {% else %}
+                    <p>Nie masz jeszcze żadnych kategorii.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</main>
+<nav class="mobile-navigation">
+    <a href="{{ url_for('index') }}" class="mobile-navigation-item active">
+        <span class="mobile-navigation-icon">⌂</span>
+        <span>Dashboard</span>
+    </a>
+
+    <a href="{{ url_for('categories') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">▦</span>
+        <span>Kategorie</span>
+    </a>
+
+    <a href="{{ url_for('stats') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">◔</span>
+        <span>Statystyki</span>
+    </a>
+
+    <a href="{{ url_for('account') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">●</span>
+        <span>Konto</span>
+    </a>
+</nav>
+</nav>
+</body>
+</html>
+

@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statystyki - Spend</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#111111">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Spend">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+</head>
+<body>
+<main class="app">
+    <header class="header">
+        <div>
+            <h1>Spend</h1>
+            <div class="header-user">
+                Cześć, {{ current_user.username }} 👋
+            </div>
+        </div>
+
+        <a href="{{ url_for('logout') }}" class="button button-secondary">
+            Wyloguj
+        </a>
+    </header>
+
+    <nav class="navigation">
+        <a href="{{ url_for('index') }}">Dashboard</a>
+        <a href="{{ url_for('categories') }}">Kategorie</a>
+        <a href="{{ url_for('stats') }}">Statystyki</a>
+        <a href="{{ url_for('account') }}">Konto</a>
+    </nav>
+
+    <section class="stats-page">
+        <div class="stats-header">
+            <div>
+                <h2>Statystyki</h2>
+                <p>Analiza Twoich wydatków.</p>
+            </div>
+
+            <div class="stats-range">
+                <a
+                    href="{{ url_for('stats', range=3) }}"
+                    class="stats-range-button {% if months_count == 3 %}active{% endif %}"
+                >
+                    3 mies.
+                </a>
+
+                <a
+                    href="{{ url_for('stats', range=6) }}"
+                    class="stats-range-button {% if months_count == 6 %}active{% endif %}"
+                >
+                    6 mies.
+                </a>
+
+                <a
+                    href="{{ url_for('stats', range=12) }}"
+                    class="stats-range-button {% if months_count == 12 %}active{% endif %}"
+                >
+                    12 mies.
+                </a>
+            </div>
+        </div>
+
+        <div class="stats-summary">
+            <div class="stats-summary-card">
+                <div class="stats-summary-label">
+                    Wydano w okresie
+                </div>
+
+                <div class="stats-summary-value">
+                    {{ "%.2f"|format(total_spent) }} zł
+                </div>
+
+                <div class="stats-summary-meta">
+                    Ostatnie {{ months_count }} mies.
+                </div>
+            </div>
+
+            <div class="stats-summary-card">
+                <div class="stats-summary-label">
+                    Średnio miesięcznie
+                </div>
+
+                <div class="stats-summary-value">
+                    {{ "%.2f"|format(monthly_average) }} zł
+                </div>
+
+                <div class="stats-summary-meta">
+                    Na podstawie wybranego okresu
+                </div>
+            </div>
+
+            <div class="stats-summary-card">
+                <div class="stats-summary-label">
+                    Największy wydatek
+                </div>
+
+                <div class="stats-summary-value">
+                    {% if biggest_expense %}
+                        {{ "%.2f"|format(biggest_expense.amount) }} zł
+                    {% else %}
+                        —
+                    {% endif %}
+                </div>
+
+                {% if biggest_expense %}
+                    <div class="stats-summary-meta">
+                        {{ biggest_expense.description }}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="stats-summary-card">
+                <div class="stats-summary-label">
+                    Największa kategoria
+                </div>
+
+                <div class="stats-summary-value">
+                    {% if biggest_category %}
+                        {{ "%.2f"|format(biggest_category[1]) }} zł
+                    {% else %}
+                        —
+                    {% endif %}
+                </div>
+
+                {% if biggest_category %}
+                    <div class="stats-summary-meta">
+                        {{ biggest_category[0] }}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card stats-current-month">
+            <div class="stats-current-info">
+                <div>
+                    <div class="stats-current-label">
+                        Ten miesiąc
+                    </div>
+
+                    <div class="stats-current-value">
+                        {{ "%.2f"|format(current_month_total) }} zł
+                    </div>
+                </div>
+
+                <div class="stats-change {% if monthly_change > 0 %}negative{% elif monthly_change < 0 %}positive{% endif %}">
+                    {% if monthly_change > 0 %}
+                        ↑ {{ "%.1f"|format(monthly_change) }}%
+                    {% elif monthly_change < 0 %}
+                        ↓ {{ "%.1f"|format(monthly_change|abs) }}%
+                    {% else %}
+                        0%
+                    {% endif %}
+                    <span>vs. poprzedni miesiąc</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="stats-card-header">
+                <div>
+                    <h2>Wydatki w czasie</h2>
+                    <p>Ostatnie {{ months_count }} miesięcy</p>
+                </div>
+            </div>
+
+            <div class="stats-chart-container">
+                <canvas id="monthly-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="stats-card-header">
+                <div>
+                    <h2>Wydatki według kategorii</h2>
+                    <p>Udział poszczególnych kategorii w wydatkach</p>
+                </div>
+            </div>
+
+            <div class="stats-category-list">
+                {% for category, total in category_totals|dictsort(by="value", reverse=true) %}
+                    {% set percentage = (total / total_spent * 100) if total_spent > 0 else 0 %}
+
+                    <div class="stats-category-row">
+                        <div class="stats-category-info">
+                            <div class="stats-category-name">
+                                {{ category }}
+                            </div>
+
+                            <div class="stats-category-values">
+                                <strong>
+                                    {{ "%.2f"|format(total) }} zł
+                                </strong>
+
+                                <span>
+                                    {{ "%.1f"|format(percentage) }}%
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="stats-category-bar">
+                            <div
+                                class="stats-category-progress"
+                                style="width: {{ percentage }}%;"
+                            ></div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="stats-empty">
+                        Brak wydatków w wybranym okresie.
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</main>
+
+<nav class="mobile-navigation">
+    <a href="{{ url_for('index') }}" class="mobile-navigation-item active">
+        <span class="mobile-navigation-icon">⌂</span>
+        <span>Dashboard</span>
+    </a>
+
+    <a href="{{ url_for('categories') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">▦</span>
+        <span>Kategorie</span>
+    </a>
+
+    <a href="{{ url_for('stats') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">◔</span>
+        <span>Statystyki</span>
+    </a>
+
+    <a href="{{ url_for('account') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">●</span>
+        <span>Konto</span>
+    </a>
+</nav>
+
+<script>
+const monthlyLabels = {{ months|map(attribute="label")|list|tojson }};
+const monthlyValues = {{ months|map(attribute="total")|list|tojson }};
+
+const canvas = document.getElementById("monthly-chart");
+const ctx = canvas.getContext("2d");
+
+function formatMoney(value) {
+    return `${Number(value).toFixed(2)} zł`;
+}
+
+function drawMonthlyChart() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    if (!monthlyValues.length) {
+        return;
+    }
+
+    const padding = {
+        top: 35,
+        right: 30,
+        bottom: 45,
+        left: 65
+    };
+
+    const chartWidth =
+        width - padding.left - padding.right;
+
+    const chartHeight =
+        height - padding.top - padding.bottom;
+
+    const maxValue =
+        Math.max(...monthlyValues, 1);
+
+    const gridSteps = 4;
+
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+
+    for (let i = 0; i <= gridSteps; i++) {
+        const value =
+            maxValue * (i / gridSteps);
+
+        const y =
+            padding.top +
+            chartHeight -
+            (chartHeight / gridSteps) * i;
+
+        ctx.beginPath();
+        ctx.moveTo(
+            padding.left,
+            y
+        );
+        ctx.lineTo(
+            width - padding.right,
+            y
+        );
+
+        ctx.strokeStyle = "#e5e5e7";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = "#999";
+
+        ctx.fillText(
+            `${value.toFixed(0)} zł`,
+            padding.left - 10,
+            y
+        );
+    }
+
+    const points = monthlyValues.map(
+        (value, index) => {
+            const x =
+                monthlyValues.length === 1
+                    ? padding.left + chartWidth / 2
+                    : padding.left +
+                      (chartWidth / (monthlyValues.length - 1)) * index;
+
+            const y =
+                padding.top +
+                chartHeight -
+                (Number(value) / maxValue) * chartHeight;
+
+            return {
+                x,
+                y
+            };
+        }
+    );
+
+    ctx.beginPath();
+
+    points.forEach((point, index) => {
+        if (index === 0) {
+            ctx.moveTo(
+                point.x,
+                point.y
+            );
+        } else {
+            ctx.lineTo(
+                point.x,
+                point.y
+            );
+        }
+    });
+
+    ctx.strokeStyle = "#111111";
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    points.forEach((point, index) => {
+        ctx.beginPath();
+
+        ctx.arc(
+            point.x,
+            point.y,
+            5,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fillStyle = "#111111";
+        ctx.fill();
+
+        ctx.fillStyle = "#1d1d1f";
+        ctx.font = "600 12px sans-serif";
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+            formatMoney(monthlyValues[index]),
+            point.x,
+            point.y - 14
+        );
+
+        ctx.fillStyle = "#777";
+        ctx.font = "12px sans-serif";
+
+        ctx.fillText(
+            monthlyLabels[index],
+            point.x,
+            height - 18
+        );
+    });
+}
+
+window.addEventListener(
+    "resize",
+    drawMonthlyChart
+);
+
+drawMonthlyChart();
+
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js")
+            .then(() => {
+                console.log("Spend Service Worker działa.");
+            })
+            .catch((error) => {
+                console.error(
+                    "Błąd Service Workera:",
+                    error
+                );
+            });
+    });
+}
+</script>
+</body>
+</html>

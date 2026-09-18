@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edytuj wydatek - Spend</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <meta name="theme-color" content="#111111">
+</head>
+<body class="edit-page">
+    <main class="app">
+        <header class="header">
+            <div>
+                <h1>Spend</h1>
+                <div class="header-user">
+                    Cześć, {{ current_user.username }} 👋
+                </div>
+            </div>
+
+            <a href="{{ url_for('logout') }}" class="button button-secondary">
+                Wyloguj
+            </a>
+        </header>
+
+        <nav class="navigation">
+            <a href="{{ url_for('index') }}">
+                Dashboard
+            </a>
+            <a href="{{ url_for('categories') }}">
+                Kategorie
+            </a>
+            <a href="{{ url_for('stats') }}">
+                Statystyki
+            </a>
+        </nav>
+
+        <section class="edit-page-content">
+            <div class="card edit-card">
+                <div class="edit-header">
+                    <h2>Edytuj wydatek</h2>
+                    <p>Zmień informacje dotyczące tego wydatku.</p>
+                </div>
+
+                <form
+                    action="{{ url_for('edit_expense', expense_id=expense.id) }}"
+                    method="POST"
+                    class="form"
+                >
+                    <div class="form-group">
+                        <label for="amount">
+                            Kwota
+                        </label>
+
+                        <input
+                            type="number"
+                            id="amount"
+                            name="amount"
+                            step="0.01"
+                            min="0"
+                            value="{{ expense.amount }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="description">
+                            Opis
+                        </label>
+
+                        <input
+                            type="text"
+                            id="description"
+                            name="description"
+                            value="{{ expense.description }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="date">
+                                Data
+                            </label>
+
+                            <input
+                                type="date"
+                                id="date"
+                                name="date"
+                                value="{{ expense.date.isoformat() }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="category">
+                                Kategoria
+                            </label>
+
+                            <select
+                                id="category"
+                                name="category"
+                                required
+                            >
+                                {% for category in categories %}
+                                    <option
+                                        value="{{ category.id }}"
+                                        {% if category.id == expense.category_id %}
+                                            selected
+                                        {% endif %}
+                                    >
+                                        {{ category.name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="edit-actions">
+                        <a
+                            href="{{ url_for('index') }}"
+                            class="button button-secondary"
+                        >
+                            Anuluj
+                        </a>
+
+                        <button
+                            type="submit"
+                            class="button"
+                        >
+                            Zapisz zmiany
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <nav class="mobile-navigation">
+        <a href="{{ url_for('index') }}" class="mobile-navigation-item">
+            <span class="mobile-navigation-icon">⌂</span>
+            <span>Dashboard</span>
+        </a>
+
+        <a href="{{ url_for('categories') }}" class="mobile-navigation-item">
+            <span class="mobile-navigation-icon">▦</span>
+            <span>Kategorie</span>
+        </a>
+
+        <a href="{{ url_for('stats') }}" class="mobile-navigation-item">
+            <span class="mobile-navigation-icon">◔</span>
+            <span>Statystyki</span>
+        </a>
+    </nav>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rejestracja - Spend</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <meta name="theme-color" content="#111111">
+</head>
+<body class="auth-page">
+    <main class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="auth-logo">Spend</div>
+                <h1>Utwórz konto</h1>
+                <p>Załóż konto i zacznij kontrolować swoje wydatki.</p>
+            </div>
+
+            <form method="POST" class="form auth-form">
+                <div class="form-group">
+                    <label for="username">
+                        Nazwa użytkownika
+                    </label>
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        autocomplete="username"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="password">
+                        Hasło
+                    </label>
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        autocomplete="new-password"
+                        required
+                    >
+                </div>
+
+                <button type="submit" class="button auth-button">
+                    Zarejestruj się
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                Masz już konto?
+                <a href="{{ url_for('login') }}">
+                    Zaloguj się
+                </a>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

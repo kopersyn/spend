@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spend</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#111111">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Spend">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+</head>
+<body>
+<main class="app">
+    <header class="header">
+        <div>
+            <h1>Spend</h1>
+            <div class="header-user">
+                Cześć, {{ current_user.username }} 👋
+            </div>
+        </div>
+        <a href="{{ url_for('logout') }}" class="button button-secondary">
+            Wyloguj
+        </a>
+    </header>
+
+    <nav class="navigation">
+        <a href="{{ url_for('index') }}">Dashboard</a>
+        <a href="{{ url_for('categories') }}">Kategorie</a>
+        <a href="{{ url_for('stats') }}">Statystyki</a>
+        <a href="{{ url_for('account') }}">Konto</a>
+    </nav>
+
+    <section class="dashboard">
+        <div class="balance-card">
+            <div class="balance-label">
+                Wydano w tym miesiącu
+            </div>
+            <div class="balance-value" id="monthly-total">
+                {{ "%.2f"|format(monthly_total) }} zł
+            </div>
+        </div>
+
+        <div class="card month-card">
+            <div class="month-header">
+                <h2>Okres</h2>
+                <input type="month" id="month-selector" value="{{ selected_month }}">
+            </div>
+        </div>
+
+        <div class="card budget-card">
+            <div class="budget-header">
+                <div>
+                    <h2>Budżet miesięczny</h2>
+                    <div class="budget-status" id="budget-status">
+                        {% if budget_amount > 0 %}
+                            Pozostało {{ "%.2f"|format(remaining_budget) }} zł
+                        {% else %}
+                            Nie ustawiono budżetu
+                        {% endif %}
+                    </div>
+                </div>
+                <form action="{{ url_for('set_budget') }}" method="POST" class="budget-form">
+                    <input type="hidden" name="month" id="budget-month" value="{{ selected_month }}">
+                    <input type="number" name="amount" id="budget-amount" value="{{ budget_amount if budget_amount > 0 else '' }}" step="0.01" min="0" placeholder="2000" required>
+                    <button type="submit" class="button">Ustaw</button>
+                </form>
+            </div>
+            <div class="budget-bar">
+                <div class="budget-progress" id="budget-progress" style="width: {{ [budget_percentage, 100]|min }}%;"></div>
+            </div>
+            <div class="budget-footer">
+                <span>
+                    Wydano:
+                    <strong id="budget-spent">{{ "%.2f"|format(monthly_total) }} zł</strong>
+                </span>
+                <span>
+                    Budżet:
+                    <strong id="budget-total">
+                        {% if budget_amount > 0 %}
+                            {{ "%.2f"|format(budget_amount) }} zł
+                        {% else %}
+                            —
+                        {% endif %}
+                    </strong>
+                </span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Wydatki według kategorii</h2>
+            <div class="chart-container" id="chart-container">
+                {% if category_totals %}
+                    <canvas id="category-chart"></canvas>
+                {% else %}
+                    <p id="chart-empty">Brak wydatków w tym miesiącu.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Kategorie</h2>
+            <div class="category-grid" id="category-grid">
+                {% for category, total in category_totals.items() %}
+                    <div class="category-card">
+                        <div class="category-name">{{ category }}</div>
+                        <div class="category-value">{{ "%.2f"|format(total) }} zł</div>
+                    </div>
+                {% else %}
+                    <p>Brak wydatków w tym miesiącu.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Ostatnie wydatki</h2>
+            <div class="expense-list" id="recent-expenses">
+                {% for expense in recent_expenses %}
+                    <div class="expense">
+                        <div class="expense-info">
+                            <div class="expense-description">{{ expense.description }}</div>
+                            <div class="expense-meta">
+                                {{ expense.category.name }} · {{ expense.date }}
+                            </div>
+                        </div>
+                        <div class="expense-amount">
+                            {{ "%.2f"|format(expense.amount) }} zł
+                        </div>
+                    </div>
+                {% else %}
+                    <p>Brak wydatków.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="expenses-header">
+                <div>
+                    <h2>Wszystkie wydatki</h2>
+                    <div class="expenses-count" id="expenses-count">
+                        {{ expenses|length }} wydatków
+                    </div>
+                </div>
+                <button type="button" class="button button-secondary filter-clear" id="clear-filters">
+                    Wyczyść
+                </button>
+            </div>
+
+            <div class="expense-filters">
+                <div class="form-group filter-search">
+                    <label for="expense-search">Szukaj</label>
+                    <input type="text" id="expense-search" placeholder="Np. pizza, zakupy...">
+                </div>
+
+                <div class="form-group">
+                    <label for="expense-category-filter">Kategoria</label>
+                    <select id="expense-category-filter">
+                        <option value="">Wszystkie</option>
+                        {% for category in categories %}
+                            <option value="{{ category.name }}">{{ category.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="expense-date-from">Od daty</label>
+                    <input type="date" id="expense-date-from">
+                </div>
+
+                <div class="form-group">
+                    <label for="expense-date-to">Do daty</label>
+                    <input type="date" id="expense-date-to">
+                </div>
+
+                <div class="form-group">
+                    <label for="expense-amount-from">Od kwoty</label>
+                    <input type="number" id="expense-amount-from" min="0" step="0.01" placeholder="0,00">
+                </div>
+
+                <div class="form-group">
+                    <label for="expense-amount-to">Do kwoty</label>
+                    <input type="number" id="expense-amount-to" min="0" step="0.01" placeholder="1000,00">
+                </div>
+            </div>
+
+            <div class="expense-list" id="all-expenses">
+                {% for expense in expenses %}
+                    <div
+                        class="expense filter-expense"
+                        data-description="{{ expense.description|lower }}"
+                        data-category="{{ expense.category.name }}"
+                        data-date="{{ expense.date }}"
+                        data-amount="{{ expense.amount }}"
+                    >
+                        <div class="expense-info">
+                            <div class="expense-description">{{ expense.description }}</div>
+                            <div class="expense-meta">
+                                {{ expense.category.name }} · {{ expense.date }}
+                            </div>
+                        </div>
+
+                        <div class="expense-actions">
+                            <span class="expense-amount">
+                                {{ "%.2f"|format(expense.amount) }} zł
+                            </span>
+
+                            <a
+                                href="{{ url_for('edit_expense', expense_id=expense.id) }}"
+                                class="button button-secondary"
+                            >
+                                Edytuj
+                            </a>
+
+                            <form action="{{ url_for('delete_expense', expense_id=expense.id) }}" method="POST">
+                                <button type="submit" class="button button-danger">
+                                    Usuń
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                {% else %}
+                    <p id="no-expenses-message">Brak wydatków.</p>
+                {% endfor %}
+                <p id="no-filter-results" class="filter-empty" style="display: none;">
+                    Nie znaleziono wydatków pasujących do filtrów.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <button type="button" class="add-button" id="open-expense-modal" title="Dodaj wydatek">
+        +
+    </button>
+</main>
+
+<nav class="mobile-navigation">
+    <a href="{{ url_for('index') }}" class="mobile-navigation-item active">
+        <span class="mobile-navigation-icon">⌂</span>
+        <span>Dashboard</span>
+    </a>
+
+    <a href="{{ url_for('categories') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">▦</span>
+        <span>Kategorie</span>
+    </a>
+
+    <a href="{{ url_for('stats') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">◔</span>
+        <span>Statystyki</span>
+    </a>
+
+    <a href="{{ url_for('account') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">●</span>
+        <span>Konto</span>
+    </a>
+</nav>
+
+<div class="modal" id="expense-modal">
+    <div class="modal-overlay" id="modal-overlay"></div>
+    <div class="modal-content">
+        <div class="modal-header">
+            <div>
+                <h2>Dodaj wydatek</h2>
+                <p>Dodaj nowy wydatek do swojego budżetu.</p>
+            </div>
+            <button type="button" class="modal-close" id="close-expense-modal">
+                ×
+            </button>
+        </div>
+
+        <form action="{{ url_for('add_expense') }}" method="POST" class="form">
+            <div class="form-group">
+                <label for="amount">Kwota</label>
+                <input type="number" id="amount" name="amount" step="0.01" min="0" placeholder="0,00" required>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Opis</label>
+                <input type="text" id="description" name="description" placeholder="Np. Pizza" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="date">Data</label>
+                    <input type="date" id="date" name="date" value="{{ today }}" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="category">Kategoria</label>
+                    <select id="category" name="category" required>
+                        {% for category in categories %}
+                            <option value="{{ category.id }}">{{ category.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <button type="submit" class="button">
+                Dodaj wydatek
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    const initialCategoryLabels = {{ category_totals.keys()|list|tojson }};
+    const initialCategoryValues = {{ category_totals.values()|list|tojson }};
+</script>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
+

@@ -1,0 +1,820 @@
+from flask import Flask, render_template, request, redirect, url_for, jsonify, flash
+from flask_login import LoginManager, login_user, logout_user, login_required, current_user
+from werkzeug.security import generate_password_hash, check_password_hash
+from datetime import date, datetime
+from calendar import monthrange
+from collections import defaultdict
+
+from models import db, User, Category, Expense, Budget
+
+app = Flask(__name__)
+
+APP_VERSION = "1.0.0"
+
+@app.context_processor
+def inject_app_version():
+    return {
+        "app_version": APP_VERSION,
+        "current_year": date.today().year
+    }
+
+app.config["SECRET_KEY"] = "zmienimy-to-pozniej"
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///app.db"
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+db.init_app(app)
+
+
+login_manager = LoginManager()
+login_manager.init_app(app)
+login_manager.login_view = "login"
+
+
+@login_manager.user_loader
+def load_user(user_id):
+    return db.session.get(User, int(user_id))
+
+
+def get_month_data(month_string):
+    try:
+        year, month = map(int, month_string.split("-"))
+
+        if month < 1 or month > 12:
+            raise ValueError
+
+        start_date = date(year, month, 1)
+        end_date = date(
+            year,
+            month,
+            monthrange(year, month)[1]
+        )
+
+    except (ValueError, TypeError):
+        today = date.today()
+
+        year = today.year
+        month = today.month
+
+        start_date = date(year, month, 1)
+        end_date = date(
+            year,
+            month,
+            monthrange(year, month)[1]
+        )
+
+    expenses = Expense.query.filter(
+        Expense.user_id == current_user.id,
+        Expense.date >= start_date,
+        Expense.date <= end_date
+    ).order_by(
+        Expense.date.desc(),
+        Expense.created_at.desc()
+    ).all()
+
+    monthly_total = sum(
+        expense.amount
+        for expense in expenses
+    )
+
+    category_totals = {}
+
+    for expense in expenses:
+        category_name = expense.category.name
+
+        if category_name not in category_totals:
+            category_totals[category_name] = 0
+
+        category_totals[category_name] += expense.amount
+
+    budget = Budget.query.filter_by(
+        user_id=current_user.id,
+        year=year,
+        month=month
+    ).first()
+
+    budget_amount = budget.amount if budget else 0
+
+    remaining_budget = (
+        budget_amount - monthly_total
+        if budget_amount > 0
+        else 0
+    )
+
+    budget_percentage = (
+        (monthly_total / budget_amount) * 100
+        if budget_amount > 0
+        else 0
+    )
+
+    return {
+        "year": year,
+        "month": month,
+        "expenses": expenses,
+        "monthly_total": monthly_total,
+        "category_totals": category_totals,
+        "budget": budget,
+        "budget_amount": budget_amount,
+        "remaining_budget": remaining_budget,
+        "budget_percentage": budget_percentage
+    }
+
+@app.route("/sw.js")
+def service_worker():
+    return app.send_static_file("sw.js")
+
+@app.route("/")
+@login_required
+def index():
+
+    today = date.today()
+
+    month_string = request.args.get(
+        "month",
+        today.strftime("%Y-%m")
+    )
+
+    month_data = get_month_data(month_string)
+
+    all_expenses = Expense.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        Expense.date.desc(),
+        Expense.created_at.desc()
+    ).all()
+
+    categories = Category.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        Category.name
+    ).all()
+
+    return render_template(
+        "index.html",
+        expenses=all_expenses,
+        categories=categories,
+        monthly_total=month_data["monthly_total"],
+        category_totals=month_data["category_totals"],
+        recent_expenses=month_data["expenses"][:5],
+        budget_amount=month_data["budget_amount"],
+        remaining_budget=month_data["remaining_budget"],
+        budget_percentage=month_data["budget_percentage"],
+        today=today.isoformat(),
+        selected_month=month_string
+    )
+
+
+@app.route("/api/month")
+@login_required
+def month_api():
+
+    today = date.today()
+
+    month_string = request.args.get(
+        "month",
+        today.strftime("%Y-%m")
+    )
+
+    month_data = get_month_data(month_string)
+
+    expenses = []
+
+    for expense in month_data["expenses"]:
+        expenses.append({
+            "id": expense.id,
+            "amount": expense.amount,
+            "description": expense.description,
+            "date": expense.date.isoformat(),
+            "category": expense.category.name
+        })
+
+    return jsonify({
+        "month": (
+            f"{month_data['year']:04d}-"
+            f"{month_data['month']:02d}"
+        ),
+        "monthly_total": month_data["monthly_total"],
+        "category_totals": month_data["category_totals"],
+        "budget_amount": month_data["budget_amount"],
+        "remaining_budget": month_data["remaining_budget"],
+        "budget_percentage": month_data["budget_percentage"],
+        "expenses": expenses
+    })
+
+
+@app.route("/set-budget", methods=["POST"])
+@login_required
+def set_budget():
+
+    amount = float(request.form["amount"])
+    month_string = request.form["month"]
+
+    year, month = map(
+        int,
+        month_string.split("-")
+    )
+
+    budget = Budget.query.filter_by(
+        user_id=current_user.id,
+        year=year,
+        month=month
+    ).first()
+
+    if amount <= 0:
+        if budget:
+            db.session.delete(budget)
+            db.session.commit()
+
+        return redirect(
+            url_for(
+                "index",
+                month=month_string
+            )
+        )
+
+    if budget:
+        budget.amount = amount
+
+    else:
+        budget = Budget(
+            amount=amount,
+            year=year,
+            month=month,
+            user_id=current_user.id
+        )
+
+        db.session.add(budget)
+
+    db.session.commit()
+
+    return redirect(
+        url_for(
+            "index",
+            month=month_string
+        )
+    )
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+
+    if current_user.is_authenticated:
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+
+        username = request.form["username"].strip()
+        password = request.form["password"]
+
+        existing_user = User.query.filter_by(
+            username=username
+        ).first()
+
+        if existing_user:
+            return "Użytkownik o tej nazwie już istnieje."
+
+        password_hash = generate_password_hash(password)
+
+        user = User(
+            username=username,
+            password_hash=password_hash
+        )
+
+        db.session.add(user)
+        db.session.flush()
+
+        default_categories = [
+            "Jedzenie",
+            "Transport",
+            "Studia",
+            "Rozrywka",
+            "Zakupy",
+            "Inne"
+        ]
+
+        for category_name in default_categories:
+
+            category = Category(
+                name=category_name,
+                user_id=user.id
+            )
+
+            db.session.add(category)
+
+        db.session.commit()
+
+        return redirect(url_for("login"))
+
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+
+    if current_user.is_authenticated:
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+
+        username = request.form["username"]
+        password = request.form["password"]
+
+        user = User.query.filter_by(
+            username=username
+        ).first()
+
+        if user and check_password_hash(
+            user.password_hash,
+            password
+        ):
+
+            login_user(user)
+
+            return redirect(url_for("index"))
+
+        return "Nieprawidłowa nazwa użytkownika lub hasło."
+
+    return render_template("login.html")
+
+
+@app.route("/logout")
+@login_required
+def logout():
+
+    logout_user()
+
+    return redirect(url_for("login"))
+
+
+@app.route("/add-expense", methods=["POST"])
+@login_required
+def add_expense():
+
+    amount = request.form["amount"]
+    description = request.form["description"]
+    category_id = request.form["category"]
+    expense_date = request.form["date"]
+
+    category = Category.query.filter_by(
+        id=int(category_id),
+        user_id=current_user.id
+    ).first_or_404()
+
+    expense = Expense(
+        amount=float(amount),
+        description=description,
+        date=datetime.strptime(
+            expense_date,
+            "%Y-%m-%d"
+        ).date(),
+        category_id=category.id,
+        user_id=current_user.id
+    )
+
+    db.session.add(expense)
+    db.session.commit()
+
+    return redirect(url_for("index"))
+
+
+@app.route("/delete-expense/<int:expense_id>", methods=["POST"])
+@login_required
+def delete_expense(expense_id):
+
+    expense = Expense.query.filter_by(
+        id=expense_id,
+        user_id=current_user.id
+    ).first_or_404()
+
+    db.session.delete(expense)
+    db.session.commit()
+
+    return redirect(url_for("index"))
+
+
+@app.route("/edit-expense/<int:expense_id>", methods=["GET", "POST"])
+@login_required
+def edit_expense(expense_id):
+
+    expense = Expense.query.filter_by(
+        id=expense_id,
+        user_id=current_user.id
+    ).first_or_404()
+
+    if request.method == "POST":
+
+        expense.amount = float(
+            request.form["amount"]
+        )
+
+        expense.description = request.form[
+            "description"
+        ]
+
+        expense.date = datetime.strptime(
+            request.form["date"],
+            "%Y-%m-%d"
+        ).date()
+
+        category = Category.query.filter_by(
+            id=int(request.form["category"]),
+            user_id=current_user.id
+        ).first_or_404()
+
+        expense.category_id = category.id
+
+        db.session.commit()
+
+        return redirect(url_for("index"))
+
+    categories = Category.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        Category.name
+    ).all()
+
+    return render_template(
+        "edit_expense.html",
+        expense=expense,
+        categories=categories
+    )
+
+@app.route("/stats")
+@login_required
+def stats():
+    today = date.today()
+
+    try:
+        months_count = int(request.args.get("range", 6))
+    except (ValueError, TypeError):
+        months_count = 6
+
+    if months_count not in (3, 6, 12):
+        months_count = 6
+
+    all_expenses = Expense.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        Expense.date.asc(),
+        Expense.created_at.asc()
+    ).all()
+
+    monthly_totals = defaultdict(float)
+    category_totals = defaultdict(float)
+
+    for expense in all_expenses:
+        month_key = expense.date.strftime("%Y-%m")
+        monthly_totals[month_key] += expense.amount
+
+    selected_months = []
+
+    year = today.year
+    month = today.month
+
+    for _ in range(months_count):
+        month_key = f"{year:04d}-{month:02d}"
+
+        selected_months.append({
+            "key": month_key,
+            "label": f"{month:02d}/{year}",
+            "total": monthly_totals.get(month_key, 0)
+        })
+
+        month -= 1
+
+        if month == 0:
+            month = 12
+            year -= 1
+
+    selected_months.reverse()
+
+    start_month = selected_months[0]["key"]
+    end_month = selected_months[-1]["key"]
+
+    period_expenses = [
+        expense
+        for expense in all_expenses
+        if start_month <= expense.date.strftime("%Y-%m") <= end_month
+    ]
+
+    for expense in period_expenses:
+        category_totals[expense.category.name] += expense.amount
+
+    total_spent = sum(
+        expense.amount
+        for expense in period_expenses
+    )
+
+    monthly_average = (
+        total_spent / months_count
+        if months_count > 0
+        else 0
+    )
+
+    biggest_expense = max(
+        period_expenses,
+        key=lambda expense: expense.amount,
+        default=None
+    )
+
+    biggest_category = max(
+        category_totals.items(),
+        key=lambda item: item[1],
+        default=None
+    )
+
+    current_month_total = monthly_totals.get(
+        today.strftime("%Y-%m"),
+        0
+    )
+
+    previous_month = today.month - 1
+    previous_year = today.year
+
+    if previous_month == 0:
+        previous_month = 12
+        previous_year -= 1
+
+    previous_month_key = (
+        f"{previous_year:04d}-{previous_month:02d}"
+    )
+
+    previous_month_total = monthly_totals.get(
+        previous_month_key,
+        0
+    )
+
+    if previous_month_total > 0:
+        monthly_change = (
+            (current_month_total - previous_month_total)
+            / previous_month_total
+        ) * 100
+    elif current_month_total > 0:
+        monthly_change = 100
+    else:
+        monthly_change = 0
+
+    return render_template(
+        "stats.html",
+        months=selected_months,
+        category_totals=dict(category_totals),
+        total_spent=total_spent,
+        monthly_average=monthly_average,
+        biggest_expense=biggest_expense,
+        biggest_category=biggest_category,
+        months_count=months_count,
+        current_month_total=current_month_total,
+        previous_month_total=previous_month_total,
+        monthly_change=monthly_change
+    )
+    today = date.today()
+    expenses = Expense.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        Expense.date.asc(),
+        Expense.created_at.asc()
+    ).all()
+
+    monthly_totals = defaultdict(float)
+    category_totals = defaultdict(float)
+
+    for expense in expenses:
+        month_key = expense.date.strftime("%Y-%m")
+        monthly_totals[month_key] += expense.amount
+        category_totals[expense.category.name] += expense.amount
+
+    months = []
+
+    year = today.year
+    month = today.month
+
+    for _ in range(6):
+        month_key = f"{year:04d}-{month:02d}"
+
+        months.append({
+            "key": month_key,
+            "label": date(year, month, 1).strftime("%m/%Y"),
+            "total": monthly_totals.get(month_key, 0)
+        })
+
+        month -= 1
+
+        if month == 0:
+            month = 12
+            year -= 1
+
+    months.reverse()
+
+    total_spent = sum(expense.amount for expense in expenses)
+
+    monthly_average = (
+        total_spent / len(monthly_totals)
+        if monthly_totals
+        else 0
+    )
+
+    biggest_expense = max(
+        expenses,
+        key=lambda expense: expense.amount,
+        default=None
+    )
+
+    biggest_category = max(
+        category_totals.items(),
+        key=lambda item: item[1],
+        default=None
+    )
+
+    return render_template(
+        "stats.html",
+        months=months,
+        category_totals=dict(category_totals),
+        total_spent=total_spent,
+        monthly_average=monthly_average,
+        biggest_expense=biggest_expense,
+        biggest_category=biggest_category
+    )
+
+@app.route("/account")
+@login_required
+def account():
+    expenses = Expense.query.filter_by(
+        user_id=current_user.id
+    ).all()
+
+    total_spent = sum(
+        expense.amount
+        for expense in expenses
+    )
+
+    category_count = Category.query.filter_by(
+        user_id=current_user.id
+    ).count()
+
+    return render_template(
+        "account.html",
+        expense_count=len(expenses),
+        total_spent=total_spent,
+        category_count=category_count
+    )
+
+@app.route("/account/username", methods=["POST"])
+@login_required
+def change_username():
+    username = request.form["username"].strip()
+
+    if not username:
+        flash("Nazwa użytkownika nie może być pusta.")
+        return redirect(url_for("account"))
+
+    if len(username) > 100:
+        flash("Nazwa użytkownika jest za długa.")
+        return redirect(url_for("account"))
+
+    existing_user = User.query.filter(
+        User.username == username,
+        User.id != current_user.id
+    ).first()
+
+    if existing_user:
+        flash("Użytkownik o tej nazwie już istnieje.")
+        return redirect(url_for("account"))
+
+    current_user.username = username
+    db.session.commit()
+
+    flash("Nazwa użytkownika została zmieniona.")
+    return redirect(url_for("account"))
+
+@app.route("/account/password", methods=["POST"])
+@login_required
+def change_password():
+    current_password = request.form["current_password"]
+    new_password = request.form["new_password"]
+    confirm_password = request.form["confirm_password"]
+
+    if not check_password_hash(
+        current_user.password_hash,
+        current_password
+    ):
+        flash("Aktualne hasło jest nieprawidłowe.")
+        return redirect(url_for("account"))
+
+    if len(new_password) < 6:
+        flash("Nowe hasło musi mieć co najmniej 6 znaków.")
+        return redirect(url_for("account"))
+
+    if new_password != confirm_password:
+        flash("Nowe hasła nie są takie same.")
+        return redirect(url_for("account"))
+
+    current_user.password_hash = generate_password_hash(
+        new_password
+    )
+
+    db.session.commit()
+
+    flash("Hasło zostało zmienione.")
+    return redirect(url_for("account"))
+
+@app.route("/account/delete", methods=["POST"])
+@login_required
+def delete_account():
+    password = request.form["password"]
+
+    if not check_password_hash(
+        current_user.password_hash,
+        password
+    ):
+        flash("Nieprawidłowe hasło. Konto nie zostało usunięte.")
+        return redirect(url_for("account"))
+
+    user_id = current_user.id
+
+    Expense.query.filter_by(
+        user_id=user_id
+    ).delete(synchronize_session=False)
+
+    Budget.query.filter_by(
+        user_id=user_id
+    ).delete(synchronize_session=False)
+
+    Category.query.filter_by(
+        user_id=user_id
+    ).delete(synchronize_session=False)
+
+    user = db.session.get(User, user_id)
+
+    db.session.delete(user)
+    db.session.commit()
+
+    logout_user()
+
+    return redirect(url_for("register"))
+
+@app.route("/categories")
+@login_required
+def categories():
+
+    categories = Category.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        Category.name
+    ).all()
+
+    return render_template(
+        "categories.html",
+        categories=categories
+    )
+
+
+@app.route("/add-category", methods=["POST"])
+@login_required
+def add_category():
+
+    name = request.form["name"].strip()
+
+    if not name:
+        return redirect(url_for("categories"))
+
+    existing_category = Category.query.filter_by(
+        name=name,
+        user_id=current_user.id
+    ).first()
+
+    if not existing_category:
+
+        category = Category(
+            name=name,
+            user_id=current_user.id
+        )
+
+        db.session.add(category)
+        db.session.commit()
+
+    return redirect(url_for("categories"))
+
+
+@app.route("/delete-category/<int:category_id>", methods=["POST"])
+@login_required
+def delete_category(category_id):
+
+    category = Category.query.filter_by(
+        id=category_id,
+        user_id=current_user.id
+    ).first_or_404()
+
+    if category.expenses:
+        return "Nie można usunąć kategorii, która ma przypisane wydatki."
+
+    db.session.delete(category)
+    db.session.commit()
+
+    return redirect(url_for("categories"))
+
+
+with app.app_context():
+    db.create_all()
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
