@@ -14,11 +14,11 @@ load_dotenv()
 
 app = Flask(__name__)
 
-APP_VERSION = "1.0.4"
+APP_VERSION = "1.0.5"
 
 
 def get_current_changelog_html(version: str) -> str:
-    changelog_path = os.path.join(app.root_path, "CHANGELOG.md")
+    changelog_path = os.path.join(app.root_path, "changelog.md")
     if not os.path.exists(changelog_path):
         return "<p>Brak pliku dziennika zmian.</p>"
 
