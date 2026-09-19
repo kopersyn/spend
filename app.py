@@ -9,7 +9,7 @@ from models import db, User, Category, Expense, Budget
 
 app = Flask(__name__)
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 
 @app.context_processor
 def inject_app_version():
