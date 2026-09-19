@@ -257,6 +257,7 @@
     </a>
 </nav>
 
+<!-- Modal Dodawania Wydatku -->
 <div class="modal" id="expense-modal">
     <div class="modal-overlay" id="modal-overlay"></div>
     <div class="modal-content">
@@ -304,12 +305,61 @@
     </div>
 </div>
 
+<!-- Modal Co Nowego (Changelog) -->
+<div class="modal" id="changelog-modal" style="display: none;">
+    <div class="modal-overlay" id="changelog-overlay"></div>
+    <div class="modal-content">
+        <div class="modal-header">
+            <div>
+                <h2>Co nowego w v{{ app_version }} 🎉</h2>
+                <p>Zobacz najważniejsze zmiany w tej aktualizacji:</p>
+            </div>
+            <button type="button" class="modal-close" id="close-changelog-btn">×</button>
+        </div>
+
+        <div class="changelog-body" style="margin: 1.2rem 0; line-height: 1.6;">
+            {{ app_changelog_html|safe }}
+        </div>
+
+        <button type="button" class="button" id="confirm-changelog-btn" style="width: 100%;">
+            Zrozumiałem, przejdź do aplikacji
+        </button>
+    </div>
+</div>
+
 <script>
     const initialCategoryLabels = {{ category_totals.keys()|list|tojson }};
     const initialCategoryValues = {{ category_totals.values()|list|tojson }};
+
+    // Obsługa wyświetlania okienka "Co nowego"
+    document.addEventListener("DOMContentLoaded", () => {
+        const currentVersion = "{{ app_version }}";
+        const lastSeenVersion = localStorage.getItem("spend_last_seen_version");
+
+        const changelogModal = document.getElementById("changelog-modal");
+        const closeBtn = document.getElementById("close-changelog-btn");
+        const confirmBtn = document.getElementById("confirm-changelog-btn");
+        const overlay = document.getElementById("changelog-overlay");
+
+        if (lastSeenVersion !== currentVersion) {
+            if (changelogModal) {
+                changelogModal.style.display = "flex";
+            }
+        }
+
+        function dismissChangelog() {
+            localStorage.setItem("spend_last_seen_version", currentVersion);
+            if (changelogModal) {
+                changelogModal.style.display = "none";
+            }
+        }
+
+        if (closeBtn) closeBtn.addEventListener("click", dismissChangelog);
+        if (confirmBtn) confirmBtn.addEventListener("click", dismissChangelog);
+        if (overlay) overlay.addEventListener("click", dismissChangelog);
+    });
 </script>
 
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>
-
