@@ -63,10 +63,10 @@
         </div>
 
         <div class="card budget-card">
-            <div class="budget-header">
-                <div class="budget-header-left">
+            <div class="budget-top-row">
+                <div class="budget-heading-group">
                     <div class="budget-title-row">
-                        <h2>Budżet miesięczny (ogólny)</h2>
+                        <h2>Budżet miesięczny</h2>
                         {% if budget_amount > 0 and budget_percentage is defined %}
                             {% if budget_percentage >= 100 %}
                                 <span class="budget-badge badge-danger">Przekroczono</span>
@@ -85,15 +85,18 @@
                         {% endif %}
                     </div>
                 </div>
+
                 <form action="{{ url_for('set_budget') }}" method="POST" class="budget-form">
                     <input type="hidden" name="month" id="budget-month" value="{{ selected_month }}">
                     <input type="number" name="amount" id="budget-amount" value="{{ budget_amount if budget_amount > 0 else '' }}" step="0.01" min="0" inputmode="decimal" placeholder="2000" required>
                     <button type="submit" class="button">Ustaw</button>
                 </form>
             </div>
+
             <div class="budget-bar">
                 <div class="budget-progress" id="budget-progress" style="width: {{ [budget_percentage|default(0), 100]|min }}%;"></div>
             </div>
+
             <div class="budget-footer">
                 <span>
                     Wydano:

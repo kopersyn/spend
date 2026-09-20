@@ -614,50 +614,51 @@ input[type="month"] {
     }
 }
 
-/* =========================================================
-   Karta budżetu i wskaźnik zdrowia (Pill Badge)
-   ========================================================= */
+/* Karta budżetu – spójny, zwarty layout */
 .budget-card {
     padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
 }
 
-.budget-header {
+.budget-top-row {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 16px;
-    flex-wrap: wrap;
+    gap: 12px;
 }
 
-.budget-header-left {
-    flex: 1 1 200px;
+.budget-heading-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     min-width: 0;
 }
 
 .budget-title-row {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 8px;
     flex-wrap: wrap;
-    margin-bottom: 0.35rem;
 }
 
 .budget-title-row h2 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: 1.15rem;
+    font-weight: 700;
 }
 
 .budget-badge {
     display: inline-flex;
     align-items: center;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 600;
-    padding: 0.15rem 0.55rem;
+    padding: 0.18rem 0.5rem;
     border-radius: 999px;
-    white-space: nowrap;
     text-transform: uppercase;
     letter-spacing: 0.02em;
-    user-select: none;
+    line-height: 1;
 }
 
 .badge-success {
@@ -680,66 +681,67 @@ input[type="month"] {
 
 .budget-status {
     color: var(--muted);
-    font-size: 14px;
+    font-size: 0.85rem;
 }
 
 .budget-form {
     display: flex;
     gap: 8px;
+    align-items: center;
     flex-shrink: 0;
 }
 
 .budget-form input {
-    width: 130px;
-    padding: 10px 12px;
+    width: 105px;
+    padding: 9px 12px;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--input-bg);
     color: var(--text);
     outline: none;
-}
-
-.budget-form input:focus {
-    border-color: var(--muted);
+    text-align: right;
 }
 
 .budget-form .button {
-    padding: 10px 14px;
+    padding: 9px 14px;
+    font-size: 0.88rem;
+    white-space: nowrap;
 }
 
 .budget-bar {
     width: 100%;
-    height: 10px;
-    margin-top: 20px;
+    height: 8px;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 999px;
     background: var(--bar-bg);
+    margin: 2px 0 0 0;
 }
 
 .budget-progress {
     height: 100%;
-    border-radius: 10px;
+    border-radius: 999px;
     background: var(--primary);
-    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: width 0.4s ease;
 }
 
 .budget-footer {
     display: flex;
     justify-content: space-between;
-    gap: 20px;
-    margin-top: 10px;
+    align-items: center;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 0.82rem;
 }
 
 .budget-footer strong {
     color: var(--text);
 }
 
-@media (max-width: 600px) {
-    .budget-header {
-        align-items: stretch;
+/* Wersja mobilna – gdy formularz nie mieści się w jednej linii */
+@media (max-width: 480px) {
+    .budget-top-row {
         flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
     }
 
     .budget-form {
@@ -748,12 +750,12 @@ input[type="month"] {
 
     .budget-form input {
         flex: 1;
-        width: auto;
+        width: 100%;
+        text-align: left;
     }
 
-    .budget-footer {
-        flex-direction: column;
-        gap: 4px;
+    .budget-form .button {
+        flex-shrink: 0;
     }
 }
 
@@ -1746,4 +1748,28 @@ input[type="month"] {
 
 [data-theme="light"] .changelog-body::-webkit-scrollbar-thumb {
     background: rgba(0, 0, 0, 0.18);
+}
+
+/* Eliminacja 300ms opóźnienia kliknięcia w Safari na iOS */
+button,
+a,
+input,
+.preset-chip,
+.category-card-budget,
+.mobile-navigation-item {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Natychmiastowa, sprężysta reakcja na dotyk pod palcem (wrażenie mechanicznego kliku) */
+.preset-chip:active,
+.button:active,
+.theme-toggle-btn:active {
+    transform: scale(0.93) !important;
+    transition: transform 0.05s ease-out !important;
+}
+
+.category-card-budget:active {
+    transform: scale(0.97) !important;
+    transition: transform 0.05s ease-out !important;
 }

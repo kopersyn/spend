@@ -446,40 +446,39 @@ if ("serviceWorker" in navigator) {
 }
 
 // =========================================================
-// Haptyka i wibracje (iOS / Android)
+// Haptyka: Android (Vibration API) + iOS Safari Hack
 // =========================================================
-function triggerHaptic(type = "light") {
-    if (!("vibrate" in navigator)) return;
+let iosHapticElement = null;
 
-    if (type === "light") {
-        navigator.vibrate(10);
-    } else if (type === "medium") {
-        navigator.vibrate(25);
-    } else if (type === "warning") {
-        navigator.vibrate([30, 50, 30]);
+function triggerHaptic(type = "light") {
+    // 1. Ścieżka dla Androida i przeglądarek wspierających Vibration API
+    if ("vibrate" in navigator) {
+        if (type === "light") {
+            navigator.vibrate(10);
+        } else if (type === "medium") {
+            navigator.vibrate(25);
+        } else if (type === "warning") {
+            navigator.vibrate([30, 50, 30]);
+        }
+        return;
+    }
+
+    // 2. Ścieżka dla iOS (wywołanie Taptic Engine przez zdarzenie switch)
+    try {
+        if (!iosHapticElement) {
+            iosHapticElement = document.createElement("input");
+            iosHapticElement.type = "checkbox";
+            iosHapticElement.setAttribute("switch", "");
+            iosHapticElement.style.position = "fixed";
+            iosHapticElement.style.top = "-9999px";
+            iosHapticElement.style.left = "-9999px";
+            iosHapticElement.style.opacity = "0";
+            iosHapticElement.style.pointerEvents = "none";
+            document.body.appendChild(iosHapticElement);
+        }
+        // Wymuszenie kliknięcia wywołuje sprzętowy impuls w iOS
+        iosHapticElement.click();
+    } catch (e) {
+        // Ciche zignorowanie, jeśli wersja iOS blokuje zdarzenie
     }
 }
-
-// Inicjalizacja nasłuchiwania haptyki
-(function initHaptics() {
-    // Przełącznik motywu
-    document.querySelectorAll("#theme-toggle").forEach(btn => {
-        btn.addEventListener("click", () => triggerHaptic("light"));
-    });
-
-    // Przycisk dodawania wydatku (+)
-    const addBtn = document.getElementById("open-expense-modal");
-    if (addBtn) {
-        addBtn.addEventListener("click", () => triggerHaptic("medium"));
-    }
-
-    // Kafelki budżetów kategorii
-    document.querySelectorAll(".open-category-budget-modal").forEach(card => {
-        card.addEventListener("click", () => triggerHaptic("light"));
-    });
-
-    // Przyciski usuwania
-    document.querySelectorAll(".button-danger").forEach(btn => {
-        btn.addEventListener("click", () => triggerHaptic("warning"));
-    });
-})();
