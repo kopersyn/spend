@@ -14,7 +14,7 @@ load_dotenv()
 
 app = Flask(__name__)
 
-APP_VERSION = "1.0.6"
+APP_VERSION = "1.0.7"
 
 
 def get_current_changelog_html(version: str) -> str:

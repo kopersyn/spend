@@ -1,3 +1,6 @@
+## 1.0.7
+- Poprawiono wyświetlanie pól wyboru daty i miesiąca na urządzeniach z systemem iOS (Safari).
+
 ## 1.0.6
 - Dodano obsługę jasnego i ciemnego motywu (Dark / Light mode) z przełącznikiem dostępnym na każdym ekranie aplikacji.
 - Zautomatyzowano zapamiętywanie wybranego motywu oraz wykrywanie preferencji systemowych.

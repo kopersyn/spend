@@ -1611,3 +1611,26 @@ select {
 .cat-progress-fill.overbudget {
     background: #ff453a;
 }
+
+input,
+select,
+textarea {
+    box-sizing: border-box;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+input[type="date"],
+input[type="month"] {
+    width: 100%;
+    min-width: 0;
+    display: block;
+    box-sizing: border-box;
+}
+
+.month-card,
+.form-group,
+.expense-filters {
+    min-width: 0;
+}
