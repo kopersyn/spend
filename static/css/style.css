@@ -620,6 +620,8 @@ input[type="month"] {
     display: flex;
     flex-direction: column;
     gap: 14px;
+    align-self: start; /* Zapobiega rozciąganiu karty przez CSS Grid */
+    height: fit-content;
 }
 
 .budget-top-row {
