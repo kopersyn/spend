@@ -64,8 +64,19 @@
 
         <div class="card budget-card">
             <div class="budget-header">
-                <div>
-                    <h2>Budżet miesięczny (ogólny)</h2>
+                <div class="budget-header-left">
+                    <div class="budget-title-row">
+                        <h2>Budżet miesięczny (ogólny)</h2>
+                        {% if budget_amount > 0 and budget_percentage is defined %}
+                            {% if budget_percentage >= 100 %}
+                                <span class="budget-badge badge-danger">Przekroczono</span>
+                            {% elif budget_percentage >= 80 %}
+                                <span class="budget-badge badge-warning">Uwaga</span>
+                            {% else %}
+                                <span class="budget-badge badge-success">W normie</span>
+                            {% endif %}
+                        {% endif %}
+                    </div>
                     <div class="budget-status" id="budget-status">
                         {% if budget_amount > 0 %}
                             Pozostało {{ "%.2f"|format(remaining_budget) }} zł
@@ -76,12 +87,12 @@
                 </div>
                 <form action="{{ url_for('set_budget') }}" method="POST" class="budget-form">
                     <input type="hidden" name="month" id="budget-month" value="{{ selected_month }}">
-                    <input type="number" name="amount" id="budget-amount" value="{{ budget_amount if budget_amount > 0 else '' }}" step="0.01" min="0" placeholder="2000" required>
+                    <input type="number" name="amount" id="budget-amount" value="{{ budget_amount if budget_amount > 0 else '' }}" step="0.01" min="0" inputmode="decimal" placeholder="2000" required>
                     <button type="submit" class="button">Ustaw</button>
                 </form>
             </div>
             <div class="budget-bar">
-                <div class="budget-progress" id="budget-progress" style="width: {{ [budget_percentage, 100]|min }}%;"></div>
+                <div class="budget-progress" id="budget-progress" style="width: {{ [budget_percentage|default(0), 100]|min }}%;"></div>
             </div>
             <div class="budget-footer">
                 <span>
@@ -289,7 +300,7 @@
     </a>
 </nav>
 
-<!-- Modal Dodawania Wydatku -->
+<!-- Modal Dodawania Wydatku (Z chipami kwot i numpadem) -->
 <div class="modal" id="expense-modal">
     <div class="modal-overlay" id="modal-overlay"></div>
     <div class="modal-content">
@@ -304,7 +315,22 @@
         <form action="{{ url_for('add_expense') }}" method="POST" class="form">
             <div class="form-group">
                 <label for="amount">Kwota</label>
-                <input type="number" id="amount" name="amount" step="0.01" min="0" placeholder="0,00" required>
+                <div class="amount-presets">
+                    <button type="button" class="preset-chip" data-amount="10">+10 zł</button>
+                    <button type="button" class="preset-chip" data-amount="20">+20 zł</button>
+                    <button type="button" class="preset-chip" data-amount="50">+50 zł</button>
+                    <button type="button" class="preset-chip" data-amount="100">+100 zł</button>
+                </div>
+                <input 
+                    type="number" 
+                    id="amount" 
+                    name="amount" 
+                    step="0.01" 
+                    min="0" 
+                    inputmode="decimal" 
+                    placeholder="0,00" 
+                    required
+                >
             </div>
 
             <div class="form-group">
@@ -353,7 +379,7 @@
 
             <div class="form-group">
                 <label for="cat-budget-amount">Miesięczny limit (zł)</label>
-                <input type="number" step="0.01" min="0" id="cat-budget-amount" name="amount" placeholder="0,00" required>
+                <input type="number" step="0.01" min="0" inputmode="decimal" id="cat-budget-amount" name="amount" placeholder="0,00" required>
             </div>
 
             <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
@@ -380,7 +406,7 @@
             <button type="button" class="modal-close" id="close-changelog-btn">×</button>
         </div>
 
-        <div class="changelog-body" style="margin: 1.2rem 0; line-height: 1.6;">
+        <div class="changelog-body">
             {{ app_changelog_html|safe }}
         </div>
 
@@ -405,6 +431,21 @@
                 localStorage.setItem("spend_theme", newTheme);
             });
         }
+
+        // Obsługa szybkich pastylek kwot (Quick Presets)
+        const amountInput = document.getElementById("amount");
+        document.querySelectorAll(".preset-chip").forEach(chip => {
+            chip.addEventListener("click", () => {
+                if (typeof triggerHaptic === "function") {
+                    triggerHaptic("light");
+                }
+                const addVal = parseFloat(chip.dataset.amount) || 0;
+                const currentVal = parseFloat(amountInput.value) || 0;
+                const nextVal = currentVal > 0 ? (currentVal + addVal) : addVal;
+                amountInput.value = nextVal.toFixed(2);
+                amountInput.focus();
+            });
+        });
 
         // Obsługa modala limitu kategorii
         const catModal = document.getElementById("cat-budget-modal");

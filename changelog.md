@@ -1,3 +1,11 @@
+## 1.0.8
+- Dodano pastylki szybkiego wyboru kwot (+10 zł, +20 zł, +50 zł, +100 zł) w formularzu dodawania wydatku z automatycznym sumowaniem.
+- Wprowadzono automatyczne wywoływanie klawiatury numerycznej z separatorem dziesiętnym na urządzeniach mobilnych.
+- Dodano dynamiczny wskaźnik zdrowia budżetu miesięcznego (etykieta statusu: W normie, Uwaga, Przekroczono limit).
+- Wdrożono sprężyste mikrointerakcje i animacje przycisków oraz haptyczne sprzężenie zwrotne (wibracje) przy kluczowych akcjach.
+- Zaimplementowano płynne przewijanie zawartości okna z listą zmian (Changelog).
+- Poprawiono skalowanie oraz responsywność nagłówka budżetu na ekranach smartfonów.
+
 ## 1.0.7
 - Poprawiono wyświetlanie pól wyboru daty i miesiąca na urządzeniach z systemem iOS (Safari).
 

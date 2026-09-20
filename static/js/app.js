@@ -445,3 +445,41 @@ if ("serviceWorker" in navigator) {
     });
 }
 
+// =========================================================
+// Haptyka i wibracje (iOS / Android)
+// =========================================================
+function triggerHaptic(type = "light") {
+    if (!("vibrate" in navigator)) return;
+
+    if (type === "light") {
+        navigator.vibrate(10);
+    } else if (type === "medium") {
+        navigator.vibrate(25);
+    } else if (type === "warning") {
+        navigator.vibrate([30, 50, 30]);
+    }
+}
+
+// Inicjalizacja nasłuchiwania haptyki
+(function initHaptics() {
+    // Przełącznik motywu
+    document.querySelectorAll("#theme-toggle").forEach(btn => {
+        btn.addEventListener("click", () => triggerHaptic("light"));
+    });
+
+    // Przycisk dodawania wydatku (+)
+    const addBtn = document.getElementById("open-expense-modal");
+    if (addBtn) {
+        addBtn.addEventListener("click", () => triggerHaptic("medium"));
+    }
+
+    // Kafelki budżetów kategorii
+    document.querySelectorAll(".open-category-budget-modal").forEach(card => {
+        card.addEventListener("click", () => triggerHaptic("light"));
+    });
+
+    // Przyciski usuwania
+    document.querySelectorAll(".button-danger").forEach(btn => {
+        btn.addEventListener("click", () => triggerHaptic("warning"));
+    });
+})();

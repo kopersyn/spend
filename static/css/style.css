@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
 * {
     box-sizing: border-box;
 }
@@ -38,6 +40,7 @@ body {
     margin: 0;
     padding: 0;
     font-family:
+        "Inter",
         -apple-system,
         BlinkMacSystemFont,
         "Segoe UI",
@@ -45,9 +48,19 @@ body {
         Helvetica,
         Arial,
         sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     background: var(--bg);
     color: var(--text);
     transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.balance-value,
+.expense-amount,
+.category-card-amounts strong,
+.account-stat-value {
+    font-variant-numeric: tabular-nums;
 }
 
 body.modal-open {
@@ -61,9 +74,22 @@ a {
 
 button,
 input,
-select {
+select,
+textarea {
     font: inherit;
     color: inherit;
+    box-sizing: border-box;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+input[type="date"],
+input[type="month"] {
+    width: 100%;
+    min-width: 0;
+    display: block;
+    box-sizing: border-box;
 }
 
 .app {
@@ -103,6 +129,9 @@ select {
     font-size: 16px;
     line-height: 1;
     border-radius: 12px;
+    background: var(--secondary-bg);
+    border: 1px solid var(--border);
+    cursor: pointer;
 }
 
 .dashboard {
@@ -139,85 +168,127 @@ select {
     margin-top: 0;
 }
 
+/* =========================================================
+   Budżety per kategoria – siatka i kafelki
+   ========================================================= */
 .category-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
 }
 
-.category-card {
+.category-card-budget {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 1.1rem;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 16px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-}
-
-.category-card-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.category-name {
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.category-budget-btn {
-    background: none;
-    border: none;
-    padding: 4px 6px;
-    font-size: 12px;
-    color: var(--muted);
+    min-height: 105px;
     cursor: pointer;
-    border-radius: 6px;
+    user-select: none;
+    transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.category-budget-btn:hover {
-    color: var(--text);
-    background: var(--secondary-bg);
+[data-theme="light"] .category-card-budget {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.08);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
 }
 
-.category-value {
-    margin-top: 6px;
-    font-size: 20px;
-    font-weight: 700;
+.category-card-budget:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.18);
 }
 
-.category-limit-info {
-    margin-top: 4px;
-    font-size: 12px;
-    color: var(--muted);
+[data-theme="light"] .category-card-budget:hover {
+    background: #fbfbfd;
+    border-color: rgba(0, 0, 0, 0.16);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
 
-.category-limit-info.over-budget {
-    color: var(--danger);
+.category-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+.category-card-title {
+    font-size: 0.95rem;
     font-weight: 600;
+    color: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 0.5rem;
 }
 
-.category-progress-bar {
+.category-card-limit-btn {
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #a1a1a6;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+[data-theme="light"] .category-card-limit-btn {
+    background: #f0f0f2;
+    color: #636366;
+}
+
+.category-card-budget:hover .category-card-limit-btn {
+    background: rgba(10, 132, 255, 0.15);
+    color: #0a84ff;
+}
+
+.category-card-amounts {
+    font-size: 0.85rem;
+    color: #8e8e93;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.5rem;
+}
+
+.category-card-amounts strong {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #ffffff;
+}
+
+[data-theme="light"] .category-card-amounts strong {
+    color: #1d1d1f;
+}
+
+.cat-progress-track {
     width: 100%;
-    height: 6px;
-    margin-top: 10px;
-    border-radius: 6px;
-    background: var(--bar-bg);
+    height: 7px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
     overflow: hidden;
 }
 
-.category-progress-fill {
-    height: 100%;
-    border-radius: 6px;
-    background: var(--primary);
-    transition: width 0.3s ease;
+[data-theme="light"] .cat-progress-track {
+    background: #e5e5ea;
 }
 
-.category-progress-fill.danger {
-    background: var(--danger);
+.cat-progress-fill {
+    height: 100%;
+    background: #0a84ff;
+    border-radius: 999px;
+    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.cat-progress-fill.overbudget {
+    background: #ff453a;
 }
 
 .expense-list {
@@ -281,6 +352,7 @@ select {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    min-width: 0;
 }
 
 .form-group label {
@@ -354,8 +426,9 @@ select {
     color: var(--text);
 }
 
-/* MODAL */
-
+/* =========================================================
+   MODAL
+   ========================================================= */
 .modal {
     position: fixed;
     inset: 0;
@@ -373,7 +446,9 @@ select {
     position: absolute;
     inset: 0;
     background: rgba(0, 0, 0, 0.65);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    animation: overlayFadeIn 0.2s ease forwards;
 }
 
 .modal-content {
@@ -387,6 +462,7 @@ select {
     background: var(--card);
     border-radius: 24px 24px 0 0;
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.3);
+    animation: modalSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .modal-header {
@@ -465,10 +541,6 @@ select {
     .balance-card {
         grid-column: 1 / -1;
     }
-
-    .category-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
 }
 
 @media (max-width: 600px) {
@@ -503,6 +575,7 @@ select {
 
 .month-card {
     padding: 16px 20px;
+    min-width: 0;
 }
 
 .month-header {
@@ -541,19 +614,68 @@ select {
     }
 }
 
+/* =========================================================
+   Karta budżetu i wskaźnik zdrowia (Pill Badge)
+   ========================================================= */
 .budget-card {
     padding: 20px;
 }
 
 .budget-header {
     display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: 20px;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
 }
 
-.budget-header h2 {
-    margin: 0 0 4px;
+.budget-header-left {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.budget-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.35rem;
+}
+
+.budget-title-row h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.budget-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    user-select: none;
+}
+
+.badge-success {
+    background: rgba(48, 209, 88, 0.15);
+    color: #30d158;
+    border: 1px solid rgba(48, 209, 88, 0.25);
+}
+
+.badge-warning {
+    background: rgba(255, 159, 10, 0.15);
+    color: #ff9f0a;
+    border: 1px solid rgba(255, 159, 10, 0.25);
+}
+
+.badge-danger {
+    background: rgba(255, 69, 58, 0.15);
+    color: #ff453a;
+    border: 1px solid rgba(255, 69, 58, 0.25);
 }
 
 .budget-status {
@@ -564,6 +686,7 @@ select {
 .budget-form {
     display: flex;
     gap: 8px;
+    flex-shrink: 0;
 }
 
 .budget-form input {
@@ -597,7 +720,7 @@ select {
     height: 100%;
     border-radius: 10px;
     background: var(--primary);
-    transition: width 0.3s ease;
+    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .budget-footer {
@@ -628,16 +751,15 @@ select {
         width: auto;
     }
 
-    .budget-form .button {
-        flex-shrink: 0;
-    }
-
     .budget-footer {
         flex-direction: column;
         gap: 4px;
     }
 }
 
+/* =========================================================
+   Nawigacja mobilna (Bottom Bar)
+   ========================================================= */
 .mobile-navigation {
     display: none;
 }
@@ -791,6 +913,7 @@ select {
     padding: 14px;
     border-radius: 14px;
     background: var(--secondary-bg);
+    min-width: 0;
 }
 
 .expense-filters .form-group {
@@ -1490,147 +1613,137 @@ select {
 }
 
 /* =========================================================
-   Budżety per kategoria – siatka i kafelki
+   Animacje i Micro-interactions
    ========================================================= */
-.category-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 1rem;
-    margin-top: 1rem;
-}
-
+.button,
+.add-button,
+.theme-toggle-btn,
+.mobile-navigation-item,
 .category-card-budget {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
-    padding: 1.1rem;
+    transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s ease, opacity 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.button:active,
+.theme-toggle-btn:active,
+.category-card-budget:active {
+    transform: scale(0.96);
+}
+
+.add-button:active {
+    transform: scale(0.90) rotate(45deg);
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.card,
+.balance-card {
+    animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dashboard > .card:nth-child(1) { animation-delay: 0.03s; }
+.dashboard > .card:nth-child(2) { animation-delay: 0.06s; }
+.dashboard > .card:nth-child(3) { animation-delay: 0.09s; }
+.dashboard > .card:nth-child(4) { animation-delay: 0.12s; }
+.dashboard > .card:nth-child(5) { animation-delay: 0.15s; }
+
+@keyframes modalSlideIn {
+    from {
+        opacity: 0;
+        transform: scale(0.94) translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@keyframes overlayFadeIn {
+    from { opacity: 0; backdrop-filter: blur(0px); }
+    to { opacity: 1; backdrop-filter: blur(8px); }
+}
+
+/* =========================================================
+   Szybkie pastylki kwot (Quick Presets) w modalu
+   ========================================================= */
+.amount-presets {
     display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    min-height: 105px;
-    cursor: pointer;
-    user-select: none;
-    transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-[data-theme="light"] .category-card-budget {
-    background: #ffffff;
-    border-color: rgba(0, 0, 0, 0.08);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
-}
-
-.category-card-budget:hover {
-    transform: translateY(-2px);
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.18);
-}
-
-[data-theme="light"] .category-card-budget:hover {
-    background: #fbfbfd;
-    border-color: rgba(0, 0, 0, 0.16);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
-}
-
-.category-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    gap: 0.5rem;
     margin-bottom: 0.75rem;
+    overflow-x: auto;
+    padding-bottom: 0.2rem;
+    -webkit-overflow-scrolling: touch;
 }
 
-.category-card-title {
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: inherit;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    padding-right: 0.5rem;
+.amount-presets::-webkit-scrollbar {
+    display: none;
 }
 
-.category-card-limit-btn {
-    font-size: 0.72rem;
-    font-weight: 500;
-    padding: 0.2rem 0.55rem;
+.preset-chip {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text, #ffffff);
+    padding: 0.35rem 0.75rem;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #a1a1a6;
-    letter-spacing: 0.02em;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
     white-space: nowrap;
-    transition: background 0.15s ease, color 0.15s ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-[data-theme="light"] .category-card-limit-btn {
+[data-theme="light"] .preset-chip {
     background: #f0f0f2;
-    color: #636366;
-}
-
-.category-card-budget:hover .category-card-limit-btn {
-    background: rgba(10, 132, 255, 0.15);
-    color: #0a84ff;
-}
-
-.category-card-amounts {
-    font-size: 0.85rem;
-    color: #8e8e93;
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 0.5rem;
-}
-
-.category-card-amounts strong {
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: #ffffff;
-}
-
-[data-theme="light"] .category-card-amounts strong {
+    border-color: rgba(0, 0, 0, 0.08);
     color: #1d1d1f;
 }
 
-.cat-progress-track {
-    width: 100%;
-    height: 7px;
-    background: rgba(255, 255, 255, 0.08);
+.preset-chip:hover {
+    background: rgba(10, 132, 255, 0.16);
+    border-color: #0a84ff;
+    color: #0a84ff;
+}
+
+.preset-chip:active {
+    transform: scale(0.92);
+}
+
+/* =========================================================
+   Przewijana treść Changelogu
+   ========================================================= */
+.changelog-body {
+    max-height: 50vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 0.5rem;
+    margin: 1.2rem 0;
+    line-height: 1.6;
+}
+
+.changelog-body::-webkit-scrollbar {
+    width: 5px;
+}
+
+.changelog-body::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.changelog-body::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
     border-radius: 999px;
-    overflow: hidden;
 }
 
-[data-theme="light"] .cat-progress-track {
-    background: #e5e5ea;
-}
-
-.cat-progress-fill {
-    height: 100%;
-    background: #0a84ff;
-    border-radius: 999px;
-    transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.cat-progress-fill.overbudget {
-    background: #ff453a;
-}
-
-input,
-select,
-textarea {
-    box-sizing: border-box;
-    max-width: 100%;
-    -webkit-appearance: none;
-    appearance: none;
-}
-
-input[type="date"],
-input[type="month"] {
-    width: 100%;
-    min-width: 0;
-    display: block;
-    box-sizing: border-box;
-}
-
-.month-card,
-.form-group,
-.expense-filters {
-    min-width: 0;
+[data-theme="light"] .changelog-body::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.18);
 }
