@@ -5,7 +5,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Konto - Spend</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('spend_theme') || 
+                (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ app_version }}">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
     <meta name="theme-color" content="#111111">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,262 +29,264 @@
                 Cześć, {{ current_user.username }} 👋
             </div>
         </div>
-        <a href="{{ url_for('logout') }}" class="button button-secondary">
-            Wyloguj
-        </a>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <button type="button" class="theme-toggle-btn" id="theme-toggle" title="Zmień motyw">
+                🌓
+            </button>
+            <a href="{{ url_for('logout') }}" class="button button-secondary">
+                Wyloguj
+            </a>
+        </div>
     </header>
 
+    <nav class="navigation">
+        <a href="{{ url_for('index') }}">Dashboard</a>
+        <a href="{{ url_for('categories') }}">Kategorie</a>
+        <a href="{{ url_for('stats') }}">Statystyki</a>
+        <a href="{{ url_for('account') }}">Konto</a>
+    </nav>
 
-<nav class="navigation">
-    <a href="{{ url_for('index') }}">Dashboard</a>
-    <a href="{{ url_for('categories') }}">Kategorie</a>
-    <a href="{{ url_for('stats') }}">Statystyki</a>
-    <a href="{{ url_for('account') }}">Konto</a>
-</nav>
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            <div class="account-messages">
+                {% for message in messages %}
+                    <div class="account-message">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
 
-{% with messages = get_flashed_messages() %}
-    {% if messages %}
-        <div class="account-messages">
-            {% for message in messages %}
-                <div class="account-message">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
-{% endwith %}
-
-<section class="account-page">
-    <div class="account-header">
-        <div class="account-avatar">
-            {{ current_user.username[0]|upper }}
-        </div>
-        <div>
-            <h2>Twoje konto</h2>
-            <p>Zarządzaj swoim kontem Spend.</p>
-        </div>
-    </div>
-
-    <div class="card account-profile-card">
-        <div class="account-label">
-            Nazwa użytkownika
-        </div>
-        <div class="account-username">
-            {{ current_user.username }}
-        </div>
-    </div>
-
-    <div class="account-stats">
-        <div class="card account-stat-card">
-            <div class="account-stat-icon">🧾</div>
+    <section class="account-page">
+        <div class="account-header">
+            <div class="account-avatar">
+                {{ current_user.username[0]|upper }}
+            </div>
             <div>
-                <div class="account-stat-label">
-                    Wszystkie wydatki
-                </div>
-                <div class="account-stat-value">
-                    {{ expense_count }}
-                </div>
+                <h2>Twoje konto</h2>
+                <p>Zarządzaj swoim kontem Spend.</p>
             </div>
         </div>
 
-        <div class="card account-stat-card">
-            <div class="account-stat-icon">💰</div>
-            <div>
-                <div class="account-stat-label">
-                    Łącznie wydano
-                </div>
-                <div class="account-stat-value">
-                    {{ "%.2f"|format(total_spent) }} zł
-                </div>
+        <div class="card account-profile-card">
+            <div class="account-label">
+                Nazwa użytkownika
+            </div>
+            <div class="account-username">
+                {{ current_user.username }}
             </div>
         </div>
 
-        <div class="card account-stat-card">
-            <div class="account-stat-icon">🏷️</div>
-            <div>
-                <div class="account-stat-label">
-                    Kategorie
-                </div>
-                <div class="account-stat-value">
-                    {{ category_count }}
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="card account-section">
-        <div class="account-section-header">
-            <h2>Profil</h2>
-            <p>Zmień podstawowe informacje o swoim koncie.</p>
-        </div>
-
-        <form
-            action="{{ url_for('change_username') }}"
-            method="POST"
-            class="account-form"
-            autocomplete="off"
-        >
-            <div class="form-group">
-                <label for="username">
-                    Nazwa użytkownika
-                </label>
-
-                <input
-                    type="text"
-                    id="username"
-                    name="username"
-                    value="{{ current_user.username }}"
-                    maxlength="100"
-                    autocomplete="off"
-                    autocapitalize="none"
-                    autocorrect="off"
-                    spellcheck="false"
-                    required
-                >
-            </div>
-
-            <button type="submit" class="button">
-                Zapisz nazwę
-            </button>
-        </form>
-    </div>
-
-    <div class="card account-section">
-        <div class="account-section-header">
-            <h2>Zmiana hasła</h2>
-            <p>Ustaw nowe hasło do swojego konta.</p>
-        </div>
-
-        <form
-            action="{{ url_for('change_password') }}"
-            method="POST"
-            class="account-form"
-            autocomplete="on"
-        >
-            <div class="form-group">
-                <label for="current-password">
-                    Aktualne hasło
-                </label>
-
-                <input
-                    type="password"
-                    id="current-password"
-                    name="current_password"
-                    autocomplete="current-password"
-                    required
-                >
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="new-password">
-                        Nowe hasło
-                    </label>
-
-                    <input
-                        type="password"
-                        id="new-password"
-                        name="new_password"
-                        minlength="6"
-                        autocomplete="new-password"
-                        required
-                    >
-                </div>
-
-                <div class="form-group">
-                    <label for="confirm-password">
-                        Powtórz nowe hasło
-                    </label>
-
-                    <input
-                        type="password"
-                        id="confirm-password"
-                        name="confirm_password"
-                        minlength="6"
-                        autocomplete="new-password"
-                        required
-                    >
-                </div>
-            </div>
-
-            <button type="submit" class="button">
-                Zmień hasło
-            </button>
-        </form>
-    </div>
-
-    <div class="card account-section">
-        <div class="account-section-header">
-            <h2>Dane</h2>
-            <p>Zarządzaj swoimi danymi w Spend.</p>
-        </div>
-
-        <div class="account-data-list">
-            <div class="account-data-item account-data-disabled">
+        <div class="account-stats">
+            <div class="card account-stat-card">
+                <div class="account-stat-icon">🧾</div>
                 <div>
-                    <strong>Eksport danych</strong>
-                    <span>Eksport wydatków do CSV, Excel lub PDF.</span>
+                    <div class="account-stat-label">
+                        Wszystkie wydatki
+                    </div>
+                    <div class="account-stat-value">
+                        {{ expense_count }}
+                    </div>
                 </div>
-                <span class="account-coming-soon">
-                    Dostępne wkrótce
-                </span>
-            </div>
-        </div>
-    </div>
-
-    <div class="card account-section account-danger-section">
-        <div class="account-section-header">
-            <h2>Strefa niebezpieczna</h2>
-            <p>
-                Usunięcie konta jest trwałe i nie można go cofnąć.
-            </p>
-        </div>
-
-        <form
-            action="{{ url_for('delete_account') }}"
-            method="POST"
-            class="account-form"
-            autocomplete="off"
-            onsubmit="return confirm('Czy na pewno chcesz usunąć konto? Wszystkie wydatki, budżety i kategorie zostaną bezpowrotnie usunięte.');"
-        >
-            <div class="form-group">
-                <label for="delete-password">
-                    Potwierdź hasłem
-                </label>
-
-                <input
-                    type="password"
-                    id="delete-password"
-                    name="password"
-                    autocomplete="current-password"
-                    required
-                >
             </div>
 
-            <button type="submit" class="button button-danger">
-                Usuń konto
-            </button>
-        </form>
-    </div>
+            <div class="card account-stat-card">
+                <div class="account-stat-icon">💰</div>
+                <div>
+                    <div class="account-stat-label">
+                        Łącznie wydano
+                    </div>
+                    <div class="account-stat-value">
+                        {{ "%.2f"|format(total_spent) }} zł
+                    </div>
+                </div>
+            </div>
 
-    <div class="account-logout">
-        <a
-            href="{{ url_for('logout') }}"
-            class="button button-secondary"
-        >
-            Wyloguj się
-        </a>
-    </div>
+            <div class="card account-stat-card">
+                <div class="account-stat-icon">🏷️</div>
+                <div>
+                    <div class="account-stat-label">
+                        Kategorie
+                    </div>
+                    <div class="account-stat-value">
+                        {{ category_count }}
+                    </div>
+                </div>
+            </div>
+        </div>
 
-    <div class="account-footer">
-        <strong>Spend</strong>
-        <span>v{{ app_version }}</span>
-        <span>Created by Igor</span>
-        <span>© {{ current_year }}</span>
-    </div>
-</section>
+        <div class="card account-section">
+            <div class="account-section-header">
+                <h2>Profil</h2>
+                <p>Zmień podstawowe informacje o swoim koncie.</p>
+            </div>
 
+            <form
+                action="{{ url_for('change_username') }}"
+                method="POST"
+                class="account-form"
+                autocomplete="off"
+            >
+                <div class="form-group">
+                    <label for="username">
+                        Nazwa użytkownika
+                    </label>
 
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        value="{{ current_user.username }}"
+                        maxlength="100"
+                        autocomplete="off"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck="false"
+                        required
+                    >
+                </div>
+
+                <button type="submit" class="button">
+                    Zapisz nazwę
+                </button>
+            </form>
+        </div>
+
+        <div class="card account-section">
+            <div class="account-section-header">
+                <h2>Zmiana hasła</h2>
+                <p>Ustaw nowe hasło do swojego konta.</p>
+            </div>
+
+            <form
+                action="{{ url_for('change_password') }}"
+                method="POST"
+                class="account-form"
+                autocomplete="on"
+            >
+                <div class="form-group">
+                    <label for="current-password">
+                        Aktualne hasło
+                    </label>
+
+                    <input
+                        type="password"
+                        id="current-password"
+                        name="current_password"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="new-password">
+                            Nowe hasło
+                        </label>
+
+                        <input
+                            type="password"
+                            id="new-password"
+                            name="new_password"
+                            minlength="6"
+                            autocomplete="new-password"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="confirm-password">
+                            Powtórz nowe hasło
+                        </label>
+
+                        <input
+                            type="password"
+                            id="confirm-password"
+                            name="confirm_password"
+                            minlength="6"
+                            autocomplete="new-password"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <button type="submit" class="button">
+                    Zmień hasło
+                </button>
+            </form>
+        </div>
+
+        <div class="card account-section">
+            <div class="account-section-header">
+                <h2>Dane</h2>
+                <p>Zarządzaj swoimi danymi w Spend.</p>
+            </div>
+
+            <div class="account-data-list">
+                <div class="account-data-item account-data-disabled">
+                    <div>
+                        <strong>Eksport danych</strong>
+                        <span>Eksport wydatków do CSV, Excel lub PDF.</span>
+                    </div>
+                    <span class="account-coming-soon">
+                        Dostępne wkrótce
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card account-section account-danger-section">
+            <div class="account-section-header">
+                <h2>Strefa niebezpieczna</h2>
+                <p>
+                    Usunięcie konta jest trwałe i nie można go cofnąć.
+                </p>
+            </div>
+
+            <form
+                action="{{ url_for('delete_account') }}"
+                method="POST"
+                class="account-form"
+                autocomplete="off"
+                onsubmit="return confirm('Czy na pewno chcesz usunąć konto? Wszystkie wydatki, budżety i kategorie zostaną bezpowrotnie usunięte.');"
+            >
+                <div class="form-group">
+                    <label for="delete-password">
+                        Potwierdź hasłem
+                    </label>
+
+                    <input
+                        type="password"
+                        id="delete-password"
+                        name="password"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
+
+                <button type="submit" class="button button-danger">
+                    Usuń konto
+                </button>
+            </form>
+        </div>
+
+        <div class="account-logout">
+            <a
+                href="{{ url_for('logout') }}"
+                class="button button-secondary"
+            >
+                Wyloguj się
+            </a>
+        </div>
+
+        <div class="account-footer">
+            <strong>Spend</strong>
+            <span>v{{ app_version }}</span>
+            <span>Created by Igor</span>
+            <span>© {{ current_year }}</span>
+        </div>
+    </section>
 </main>
 
 <nav class="mobile-navigation">
@@ -286,23 +295,34 @@
         <span>Dashboard</span>
     </a>
 
+    <a href="{{ url_for('categories') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">▦</span>
+        <span>Kategorie</span>
+    </a>
 
-<a href="{{ url_for('categories') }}" class="mobile-navigation-item">
-    <span class="mobile-navigation-icon">▦</span>
-    <span>Kategorie</span>
-</a>
+    <a href="{{ url_for('stats') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">◔</span>
+        <span>Statystyki</span>
+    </a>
 
-<a href="{{ url_for('stats') }}" class="mobile-navigation-item">
-    <span class="mobile-navigation-icon">◔</span>
-    <span>Statystyki</span>
-</a>
-
-<a href="{{ url_for('account') }}" class="mobile-navigation-item active">
-    <span class="mobile-navigation-icon">●</span>
-    <span>Konto</span>
-</a>
-
-
+    <a href="{{ url_for('account') }}" class="mobile-navigation-item active">
+        <span class="mobile-navigation-icon">●</span>
+        <span>Konto</span>
+    </a>
 </nav>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const themeToggleBtn = document.getElementById("theme-toggle");
+        if (themeToggleBtn) {
+            themeToggleBtn.addEventListener("click", () => {
+                const currentTheme = document.documentElement.getAttribute("data-theme") || "dark";
+                const newTheme = currentTheme === "dark" ? "light" : "dark";
+                document.documentElement.setAttribute("data-theme", newTheme);
+                localStorage.setItem("spend_theme", newTheme);
+            });
+        }
+    });
+</script>
 </body>
 </html>

@@ -4,10 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rejestracja - Spend</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('spend_theme') || 
+                (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ app_version }}">
     <meta name="theme-color" content="#111111">
 </head>
 <body class="auth-page">
+    <div style="position: absolute; top: 1.5rem; right: 1.5rem;">
+        <button type="button" class="theme-toggle-btn" id="theme-toggle" title="Zmień motyw">
+            🌓
+        </button>
+    </div>
+
     <main class="auth-container">
         <div class="auth-card">
             <div class="auth-header">
@@ -56,5 +69,19 @@
             </div>
         </div>
     </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const themeToggleBtn = document.getElementById("theme-toggle");
+            if (themeToggleBtn) {
+                themeToggleBtn.addEventListener("click", () => {
+                    const currentTheme = document.documentElement.getAttribute("data-theme") || "dark";
+                    const newTheme = currentTheme === "dark" ? "light" : "dark";
+                    document.documentElement.setAttribute("data-theme", newTheme);
+                    localStorage.setItem("spend_theme", newTheme);
+                });
+            }
+        });
+    </script>
 </body>
 </html>

@@ -4,7 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kategorie - Spend</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('spend_theme') || 
+                (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ app_version }}">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
     <meta name="theme-color" content="#111111">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,9 +28,14 @@
                 Cześć, {{ current_user.username }} 👋
             </div>
         </div>
-        <a href="{{ url_for('logout') }}" class="button button-secondary">
-            Wyloguj
-        </a>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <button type="button" class="theme-toggle-btn" id="theme-toggle" title="Zmień motyw">
+                🌓
+            </button>
+            <a href="{{ url_for('logout') }}" class="button button-secondary">
+                Wyloguj
+            </a>
+        </div>
     </header>
     <nav class="navigation">
         <a href="{{ url_for('index') }}">Dashboard</a>
@@ -143,6 +155,18 @@
 
 <script>
     document.addEventListener("DOMContentLoaded", () => {
+        // Obsługa przełącznika motywu
+        const themeToggleBtn = document.getElementById("theme-toggle");
+        if (themeToggleBtn) {
+            themeToggleBtn.addEventListener("click", () => {
+                const currentTheme = document.documentElement.getAttribute("data-theme") || "dark";
+                const newTheme = currentTheme === "dark" ? "light" : "dark";
+                document.documentElement.setAttribute("data-theme", newTheme);
+                localStorage.setItem("spend_theme", newTheme);
+            });
+        }
+
+        // Obsługa modala edycji kategorii
         const modal = document.getElementById("edit-category-modal");
         const form = document.getElementById("edit-category-form");
         const nameInput = document.getElementById("edit-category-name");

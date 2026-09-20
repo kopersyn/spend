@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Spend</title>
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('spend_theme') || 
+                (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        })();
+    </script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
     <meta name="theme-color" content="#111111">
@@ -21,9 +28,14 @@
                 Cześć, {{ current_user.username }} 👋
             </div>
         </div>
-        <a href="{{ url_for('logout') }}" class="button button-secondary">
-            Wyloguj
-        </a>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <button type="button" class="theme-toggle-btn" id="theme-toggle" title="Zmień motyw">
+                🌓
+            </button>
+            <a href="{{ url_for('logout') }}" class="button button-secondary">
+                Wyloguj
+            </a>
+        </div>
     </header>
 
     <nav class="navigation">
@@ -53,12 +65,12 @@
         <div class="card budget-card">
             <div class="budget-header">
                 <div>
-                    <h2>Budżet miesięczny</h2>
+                    <h2>Budżet miesięczny (ogólny)</h2>
                     <div class="budget-status" id="budget-status">
                         {% if budget_amount > 0 %}
                             Pozostało {{ "%.2f"|format(remaining_budget) }} zł
                         {% else %}
-                            Nie ustawiono budżetu
+                            Nie ustawiono ogólnego budżetu
                         {% endif %}
                     </div>
                 </div>
@@ -100,16 +112,36 @@
             </div>
         </div>
 
+        <!-- KAFELKI KATEGORII Z LIMITAMI I PASKAMI POSTĘPU -->
         <div class="card">
-            <h2>Kategorie</h2>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem;">
+                <h2>Budżety per kategoria</h2>
+                <span style="font-size: 0.8rem; color: var(--text-muted);">Kliknij kafelek, aby ustawić limit</span>
+            </div>
             <div class="category-grid" id="category-grid">
-                {% for category, total in category_totals.items() %}
-                    <div class="category-card">
-                        <div class="category-name">{{ category }}</div>
-                        <div class="category-value">{{ "%.2f"|format(total) }} zł</div>
+                {% for item in categories_analysis %}
+                    <div class="category-card-budget open-category-budget-modal" 
+                         data-category-id="{{ item.id }}" 
+                         data-category-name="{{ item.name }}"
+                         data-category-budget="{{ item.budget if item.budget > 0 else '' }}">
+                        <div class="category-card-header">
+                            <span class="category-card-title">{{ item.name }}</span>
+                            <span class="category-card-limit-btn">Limit: {{ "%.2f"|format(item.budget) ~ " zł" if item.budget > 0 else "Ustaw" }}</span>
+                        </div>
+                        <div class="category-card-amounts">
+                            <strong>{{ "%.2f"|format(item.spent) }} zł</strong>
+                            {% if item.budget > 0 %}
+                                / {{ "%.2f"|format(item.budget) }} zł ({{ item.percentage }}%)
+                            {% endif %}
+                        </div>
+                        {% if item.budget > 0 %}
+                            <div class="cat-progress-track">
+                                <div class="cat-progress-fill {% if item.is_over %}overbudget{% endif %}" style="width: {{ item.progress_bar_width }}%;"></div>
+                            </div>
+                        {% endif %}
                     </div>
                 {% else %}
-                    <p>Brak wydatków w tym miesiącu.</p>
+                    <p>Brak zdefiniowanych kategorii.</p>
                 {% endfor %}
             </div>
         </div>
@@ -266,9 +298,7 @@
                 <h2>Dodaj wydatek</h2>
                 <p>Dodaj nowy wydatek do swojego budżetu.</p>
             </div>
-            <button type="button" class="modal-close" id="close-expense-modal">
-                ×
-            </button>
+            <button type="button" class="modal-close" id="close-expense-modal">×</button>
         </div>
 
         <form action="{{ url_for('add_expense') }}" method="POST" class="form">
@@ -305,6 +335,39 @@
     </div>
 </div>
 
+<!-- Modal Ustawiania Budżetu Kategorii -->
+<div class="modal" id="cat-budget-modal" style="display: none;">
+    <div class="modal-overlay" id="cat-budget-overlay"></div>
+    <div class="modal-content">
+        <div class="modal-header">
+            <div>
+                <h2 id="cat-budget-title">Limit dla kategorii</h2>
+                <p>Ustaw miesięczny limit wydatków (wpisz 0, aby usunąć limit).</p>
+            </div>
+            <button type="button" class="modal-close" id="close-cat-budget-modal">×</button>
+        </div>
+
+        <form action="{{ url_for('set_category_budget') }}" method="POST" class="form">
+            <input type="hidden" name="month" value="{{ selected_month }}">
+            <input type="hidden" name="category_id" id="cat-budget-id">
+
+            <div class="form-group">
+                <label for="cat-budget-amount">Miesięczny limit (zł)</label>
+                <input type="number" step="0.01" min="0" id="cat-budget-amount" name="amount" placeholder="0,00" required>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+                <button type="button" class="button button-secondary" id="cancel-cat-budget-btn" style="flex: 1;">
+                    Anuluj
+                </button>
+                <button type="submit" class="button" style="flex: 1;">
+                    Zapisz limit
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Modal Co Nowego (Changelog) -->
 <div class="modal" id="changelog-modal" style="display: none;">
     <div class="modal-overlay" id="changelog-overlay"></div>
@@ -331,8 +394,50 @@
     const initialCategoryLabels = {{ category_totals.keys()|list|tojson }};
     const initialCategoryValues = {{ category_totals.values()|list|tojson }};
 
-    // Obsługa wyświetlania okienka "Co nowego"
     document.addEventListener("DOMContentLoaded", () => {
+        // Obsługa przełącznika motywu
+        const themeToggleBtn = document.getElementById("theme-toggle");
+        if (themeToggleBtn) {
+            themeToggleBtn.addEventListener("click", () => {
+                const currentTheme = document.documentElement.getAttribute("data-theme") || "dark";
+                const newTheme = currentTheme === "dark" ? "light" : "dark";
+                document.documentElement.setAttribute("data-theme", newTheme);
+                localStorage.setItem("spend_theme", newTheme);
+            });
+        }
+
+        // Obsługa modala limitu kategorii
+        const catModal = document.getElementById("cat-budget-modal");
+        const catIdInput = document.getElementById("cat-budget-id");
+        const catAmountInput = document.getElementById("cat-budget-amount");
+        const catTitle = document.getElementById("cat-budget-title");
+        const closeCatBtn = document.getElementById("close-cat-budget-modal");
+        const cancelCatBtn = document.getElementById("cancel-cat-budget-btn");
+        const catOverlay = document.getElementById("cat-budget-overlay");
+
+        function closeCatBudgetModal() {
+            if (catModal) catModal.style.display = "none";
+        }
+
+        document.querySelectorAll(".open-category-budget-modal").forEach(card => {
+            card.addEventListener("click", () => {
+                const id = card.dataset.categoryId;
+                const name = card.dataset.categoryName;
+                const budget = card.dataset.categoryBudget;
+
+                catIdInput.value = id;
+                catTitle.textContent = `Limit: ${name}`;
+                catAmountInput.value = budget || "";
+                if (catModal) catModal.style.display = "flex";
+                catAmountInput.focus();
+            });
+        });
+
+        if (closeCatBtn) closeCatBtn.addEventListener("click", closeCatBudgetModal);
+        if (cancelCatBtn) cancelCatBtn.addEventListener("click", closeCatBudgetModal);
+        if (catOverlay) catOverlay.addEventListener("click", closeCatBudgetModal);
+
+        // Obsługa okienka "Co nowego"
         const currentVersion = "{{ app_version }}";
         const lastSeenVersion = localStorage.getItem("spend_last_seen_version");
 

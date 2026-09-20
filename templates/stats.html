@@ -4,7 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Statystyki - Spend</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('spend_theme') || 
+                (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ app_version }}">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
     <meta name="theme-color" content="#111111">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,9 +29,14 @@
             </div>
         </div>
 
-        <a href="{{ url_for('logout') }}" class="button button-secondary">
-            Wyloguj
-        </a>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <button type="button" class="theme-toggle-btn" id="theme-toggle" title="Zmień motyw">
+                🌓
+            </button>
+            <a href="{{ url_for('logout') }}" class="button button-secondary">
+                Wyloguj
+            </a>
+        </div>
     </header>
 
     <nav class="navigation">
@@ -267,6 +279,12 @@ function drawMonthlyChart() {
         return;
     }
 
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const lineColor = isLight ? "#0071e3" : "#ffffff";
+    const gridLineColor = isLight ? "rgba(0, 0, 0, 0.08)" : "rgba(255, 255, 255, 0.08)";
+    const textColor = isLight ? "#6e6e73" : "#8e8e93";
+    const dotValueColor = isLight ? "#1d1d1f" : "#ffffff";
+
     const padding = {
         top: 35,
         right: 30,
@@ -274,15 +292,9 @@ function drawMonthlyChart() {
         left: 65
     };
 
-    const chartWidth =
-        width - padding.left - padding.right;
-
-    const chartHeight =
-        height - padding.top - padding.bottom;
-
-    const maxValue =
-        Math.max(...monthlyValues, 1);
-
+    const chartWidth = width - padding.left - padding.right;
+    const chartHeight = height - padding.top - padding.bottom;
+    const maxValue = Math.max(...monthlyValues, 1);
     const gridSteps = 4;
 
     ctx.font = "11px sans-serif";
@@ -290,74 +302,37 @@ function drawMonthlyChart() {
     ctx.textBaseline = "middle";
 
     for (let i = 0; i <= gridSteps; i++) {
-        const value =
-            maxValue * (i / gridSteps);
-
-        const y =
-            padding.top +
-            chartHeight -
-            (chartHeight / gridSteps) * i;
+        const value = maxValue * (i / gridSteps);
+        const y = padding.top + chartHeight - (chartHeight / gridSteps) * i;
 
         ctx.beginPath();
-        ctx.moveTo(
-            padding.left,
-            y
-        );
-        ctx.lineTo(
-            width - padding.right,
-            y
-        );
+        ctx.moveTo(padding.left, y);
+        ctx.lineTo(width - padding.right, y);
 
-        ctx.strokeStyle = "#e5e5e7";
+        ctx.strokeStyle = gridLineColor;
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        ctx.fillStyle = "#999";
-
-        ctx.fillText(
-            `${value.toFixed(0)} zł`,
-            padding.left - 10,
-            y
-        );
+        ctx.fillStyle = textColor;
+        ctx.fillText(`${value.toFixed(0)} zł`, padding.left - 10, y);
     }
 
-    const points = monthlyValues.map(
-        (value, index) => {
-            const x =
-                monthlyValues.length === 1
-                    ? padding.left + chartWidth / 2
-                    : padding.left +
-                      (chartWidth / (monthlyValues.length - 1)) * index;
+    const points = monthlyValues.map((value, index) => {
+        const x = monthlyValues.length === 1
+            ? padding.left + chartWidth / 2
+            : padding.left + (chartWidth / (monthlyValues.length - 1)) * index;
 
-            const y =
-                padding.top +
-                chartHeight -
-                (Number(value) / maxValue) * chartHeight;
-
-            return {
-                x,
-                y
-            };
-        }
-    );
-
-    ctx.beginPath();
-
-    points.forEach((point, index) => {
-        if (index === 0) {
-            ctx.moveTo(
-                point.x,
-                point.y
-            );
-        } else {
-            ctx.lineTo(
-                point.x,
-                point.y
-            );
-        }
+        const y = padding.top + chartHeight - (Number(value) / maxValue) * chartHeight;
+        return { x, y };
     });
 
-    ctx.strokeStyle = "#111111";
+    ctx.beginPath();
+    points.forEach((point, index) => {
+        if (index === 0) ctx.moveTo(point.x, point.y);
+        else ctx.lineTo(point.x, point.y);
+    });
+
+    ctx.strokeStyle = lineColor;
     ctx.lineWidth = 3;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
@@ -365,45 +340,37 @@ function drawMonthlyChart() {
 
     points.forEach((point, index) => {
         ctx.beginPath();
-
-        ctx.arc(
-            point.x,
-            point.y,
-            5,
-            0,
-            Math.PI * 2
-        );
-
-        ctx.fillStyle = "#111111";
+        ctx.arc(point.x, point.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = lineColor;
         ctx.fill();
 
-        ctx.fillStyle = "#1d1d1f";
+        ctx.fillStyle = dotValueColor;
         ctx.font = "600 12px sans-serif";
         ctx.textAlign = "center";
+        ctx.fillText(formatMoney(monthlyValues[index]), point.x, point.y - 14);
 
-        ctx.fillText(
-            formatMoney(monthlyValues[index]),
-            point.x,
-            point.y - 14
-        );
-
-        ctx.fillStyle = "#777";
+        ctx.fillStyle = textColor;
         ctx.font = "12px sans-serif";
-
-        ctx.fillText(
-            monthlyLabels[index],
-            point.x,
-            height - 18
-        );
+        ctx.fillText(monthlyLabels[index], point.x, height - 18);
     });
 }
 
-window.addEventListener(
-    "resize",
-    drawMonthlyChart
-);
-
+window.addEventListener("resize", drawMonthlyChart);
 drawMonthlyChart();
+
+// Obsługa przełącznika motywu
+document.addEventListener("DOMContentLoaded", () => {
+    const themeToggleBtn = document.getElementById("theme-toggle");
+    if (themeToggleBtn) {
+        themeToggleBtn.addEventListener("click", () => {
+            const currentTheme = document.documentElement.getAttribute("data-theme") || "dark";
+            const newTheme = currentTheme === "dark" ? "light" : "dark";
+            document.documentElement.setAttribute("data-theme", newTheme);
+            localStorage.setItem("spend_theme", newTheme);
+            drawMonthlyChart(); // Przelicz i narysuj wykres w nowych kolorach
+        });
+    }
+});
 
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
@@ -412,10 +379,7 @@ if ("serviceWorker" in navigator) {
                 console.log("Spend Service Worker działa.");
             })
             .catch((error) => {
-                console.error(
-                    "Błąd Service Workera:",
-                    error
-                );
+                console.error("Błąd Service Workera:", error);
             });
     });
 }

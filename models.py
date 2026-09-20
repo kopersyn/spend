@@ -121,11 +121,14 @@ class Budget(db.Model):
         nullable=False
     )
 
-    __table_args__ = (
-        db.UniqueConstraint(
-            "user_id",
-            "year",
-            "month",
-            name="unique_user_month_budget"
-        ),
+    # NOWE: powiązanie budżetu z konkretną kategorią (None oznacza ogólny budżet miesiąca)
+    category_id = db.Column(
+        db.Integer,
+        db.ForeignKey("category.id"),
+        nullable=True
+    )
+
+    category = db.relationship(
+        "Category",
+        backref="budgets"
     )

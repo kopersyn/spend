@@ -14,7 +14,7 @@ load_dotenv()
 
 app = Flask(__name__)
 
-APP_VERSION = "1.0.5"
+APP_VERSION = "1.0.6"
 
 
 def get_current_changelog_html(version: str) -> str:
@@ -119,10 +119,12 @@ def get_month_data(month_string):
 
         category_totals[category_name] += expense.amount
 
+    # Ogólny budżet miesięczny (category_id is None)
     budget = Budget.query.filter_by(
         user_id=current_user.id,
         year=year,
-        month=month
+        month=month,
+        category_id=None
     ).first()
 
     budget_amount = budget.amount if budget else 0
@@ -139,6 +141,34 @@ def get_month_data(month_string):
         else 0
     )
 
+    # Budżety przypisane do poszczególnych kategorii
+    cat_budgets = Budget.query.filter(
+        Budget.user_id == current_user.id,
+        Budget.year == year,
+        Budget.month == month,
+        Budget.category_id.isnot(None)
+    ).all()
+    category_budgets_map = {b.category_id: b.amount for b in cat_budgets}
+
+    user_categories = Category.query.filter_by(
+        user_id=current_user.id
+    ).order_by(Category.name).all()
+
+    categories_analysis = []
+    for cat in user_categories:
+        spent = category_totals.get(cat.name, 0.0)
+        c_budget = category_budgets_map.get(cat.id, 0.0)
+        pct = (spent / c_budget * 100) if c_budget > 0 else 0
+        categories_analysis.append({
+            "id": cat.id,
+            "name": cat.name,
+            "spent": spent,
+            "budget": c_budget,
+            "percentage": round(pct, 1),
+            "progress_bar_width": min(pct, 100),
+            "is_over": (spent > c_budget and c_budget > 0)
+        })
+
     return {
         "year": year,
         "month": month,
@@ -148,7 +178,8 @@ def get_month_data(month_string):
         "budget": budget,
         "budget_amount": budget_amount,
         "remaining_budget": remaining_budget,
-        "budget_percentage": budget_percentage
+        "budget_percentage": budget_percentage,
+        "categories_analysis": categories_analysis
     }
 
 
@@ -188,6 +219,7 @@ def index():
         categories=categories,
         monthly_total=month_data["monthly_total"],
         category_totals=month_data["category_totals"],
+        categories_analysis=month_data["categories_analysis"],
         recent_expenses=month_data["expenses"][:5],
         budget_amount=month_data["budget_amount"],
         remaining_budget=month_data["remaining_budget"],
@@ -230,7 +262,8 @@ def month_api():
         "budget_amount": month_data["budget_amount"],
         "remaining_budget": month_data["remaining_budget"],
         "budget_percentage": month_data["budget_percentage"],
-        "expenses": expenses
+        "expenses": expenses,
+        "categories_analysis": month_data["categories_analysis"]
     })
 
 
@@ -248,7 +281,8 @@ def set_budget():
     budget = Budget.query.filter_by(
         user_id=current_user.id,
         year=year,
-        month=month
+        month=month,
+        category_id=None
     ).first()
 
     if amount <= 0:
@@ -270,7 +304,8 @@ def set_budget():
             amount=amount,
             year=year,
             month=month,
-            user_id=current_user.id
+            user_id=current_user.id,
+            category_id=None
         )
         db.session.add(budget)
 
@@ -282,6 +317,49 @@ def set_budget():
             month=month_string
         )
     )
+
+
+@app.route("/set-category-budget", methods=["POST"])
+@login_required
+def set_category_budget():
+    category_id = int(request.form["category_id"])
+    amount = float(request.form["amount"])
+    month_string = request.form["month"]
+
+    year, month = map(int, month_string.split("-"))
+
+    # Upewniamy się, że kategoria należy do zalogowanego użytkownika
+    Category.query.filter_by(
+        id=category_id,
+        user_id=current_user.id
+    ).first_or_404()
+
+    budget = Budget.query.filter_by(
+        user_id=current_user.id,
+        category_id=category_id,
+        year=year,
+        month=month
+    ).first()
+
+    if amount <= 0:
+        if budget:
+            db.session.delete(budget)
+            db.session.commit()
+    else:
+        if budget:
+            budget.amount = amount
+        else:
+            budget = Budget(
+                amount=amount,
+                year=year,
+                month=month,
+                user_id=current_user.id,
+                category_id=category_id
+            )
+            db.session.add(budget)
+        db.session.commit()
+
+    return redirect(url_for("index", month=month_string))
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -740,6 +818,7 @@ def delete_category(category_id):
 
     return redirect(url_for("categories"))
 
+
 @app.route("/edit-category/<int:category_id>", methods=["POST"])
 @login_required
 def edit_category(category_id):
@@ -773,8 +852,16 @@ def edit_category(category_id):
 
     return redirect(url_for("categories"))
 
+
 with app.app_context():
     db.create_all()
+
+    try:
+        from sqlalchemy import text
+        db.session.execute(text("ALTER TABLE budget ADD COLUMN category_id INTEGER REFERENCES category(id)"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
 
 
 if __name__ == "__main__":
