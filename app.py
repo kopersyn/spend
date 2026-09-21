@@ -15,7 +15,7 @@ load_dotenv()
 
 app = Flask(__name__)
 
-APP_VERSION = "1.0.9"
+APP_VERSION = "1.0.10"
 
 @app.context_processor
 def override_url_for():
@@ -445,18 +445,14 @@ def login():
         username = request.form["username"]
         password = request.form["password"]
 
-        user = User.query.filter_by(
-            username=username
-        ).first()
+        user = User.query.filter_by(username=username).first()
 
-        if user and check_password_hash(
-            user.password_hash,
-            password
-        ):
+        if user and check_password_hash(user.password_hash, password):
             login_user(user, remember=True)
             return redirect(url_for("index"))
 
-        return "Nieprawidłowa nazwa użytkownika lub hasło."
+        flash("Nieprawidłowa nazwa użytkownika lub hasło.", "error")
+        return render_template("login.html")
 
     return render_template("login.html")
 

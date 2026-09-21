@@ -1,3 +1,11 @@
+## 1.0.10
+- Dodano panel administratora z możliwością przeglądania zarejestrowanych kont oraz usuwania nieaktywnych użytkowników wraz z ich danymi.
+- Dodano opcję bezpośredniej zmiany hasła dowolnemu użytkownikowi z poziomu panelu admina.
+- Poprawiono obsługę błędów podczas logowania – zły login lub hasło wyświetla teraz czytelny komunikat na stronie logowania zamiast przekierowywać na osobną, pustą stronę.
+
+## 1.0.9
+- Wprowadzono zmiany w panelu admin.
+
 ## 1.0.8
 - Dodano pastylki szybkiego wyboru kwot (+10 zł, +20 zł, +50 zł, +100 zł) w formularzu dodawania wydatku z automatycznym sumowaniem.
 - Wprowadzono automatyczne wywoływanie klawiatury numerycznej z separatorem dziesiętnym na urządzeniach mobilnych.
