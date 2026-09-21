@@ -36,10 +36,11 @@
     {% endwith %}
 
     <div class="card">
-        <h2>Użytkownicy w bazie</h2>
-        <div class="expense-list">
-            {% for u in users %}
-                <div class="expense">
+    <h2>Użytkownicy w bazie</h2>
+    <div class="expense-list">
+        {% for u in users %}
+            <div class="expense" style="display: flex; flex-direction: column; gap: 12px; align-items: stretch;">
+                <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
                     <div class="expense-info">
                         <div class="expense-description">
                             {{ u.username }} 
@@ -52,16 +53,22 @@
                         </div>
                     </div>
                     {% if u.id != current_user.id %}
-                        <form action="{{ url_for('admin_delete_user', user_id=u.id) }}" method="POST" onsubmit="return confirm('Czy na pewno chcesz bezpowrotnie usunąć konto {{ u.username }} wraz ze wszystkimi wydatkami?');">
-                            <button type="submit" class="button button-danger" style="padding: 8px 14px; font-size: 13px;">Usuń konto</button>
+                        <form action="{{ url_for('admin_delete_user', user_id=u.id) }}" method="POST" onsubmit="return confirm('Czy na pewno chcesz bezpowrotnie usunąć konto {{ u.username }} wraz ze wszystkimi danymi?');">
+                            <button type="submit" class="button button-danger" style="padding: 6px 12px; font-size: 12px;">Usuń konto</button>
                         </form>
                     {% else %}
                         <span style="color: var(--muted); font-size: 13px;">Twoje konto</span>
                     {% endif %}
                 </div>
-            {% endfor %}
-        </div>
+
+                <form action="{{ url_for('admin_change_password', user_id=u.id) }}" method="POST" style="display: flex; gap: 8px; width: 100%;">
+                    <input type="password" name="new_password" placeholder="Nowe hasło dla {{ u.username }}" required minlength="6" style="flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--input-bg); color: var(--text); font-size: 13px;">
+                    <button type="submit" class="button" style="padding: 8px 14px; font-size: 13px; white-space: nowrap;">Zmień hasło</button>
+                </form>
+            </div>
+        {% endfor %}
     </div>
+</div>
 </main>
 </body>
 </html>

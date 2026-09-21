@@ -916,12 +916,32 @@ def admin_delete_user(user_id):
     return redirect(url_for("admin_panel"))
 
 
+@app.route("/admin/change-password/<int:user_id>", methods=["POST"])
+@login_required
+@admin_required
+def admin_change_password(user_id):
+    user_to_edit = db.session.get(User, user_id)
+    if not user_to_edit:
+        flash("Użytkownik nie istnieje.")
+        return redirect(url_for("admin_panel"))
+
+    new_password = request.form.get("new_password", "").strip()
+    if len(new_password) < 6:
+        flash("Nowe hasło musi mieć co najmniej 6 znaków.")
+        return redirect(url_for("admin_panel"))
+
+    user_to_edit.password_hash = generate_password_hash(new_password)
+    db.session.commit()
+
+    flash(f"Hasło dla użytkownika {user_to_edit.username} zostało pomyślnie zmienione.")
+    return redirect(url_for("admin_panel"))
+
+
 with app.app_context():
     db.create_all()
 
     try:
         from sqlalchemy import text
-        # Automatyczne dodanie category_id do budget
         db.session.execute(text("ALTER TABLE budget ADD COLUMN category_id INTEGER REFERENCES category(id)"))
         db.session.commit()
     except Exception:
@@ -929,7 +949,6 @@ with app.app_context():
 
     try:
         from sqlalchemy import text
-        # Automatyczne dodanie is_admin do user
         db.session.execute(text("ALTER TABLE user ADD COLUMN is_admin BOOLEAN DEFAULT 0"))
         db.session.commit()
     except Exception:
