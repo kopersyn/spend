@@ -1,5 +1,6 @@
 import os
-from flask import Flask, render_template, request, redirect, url_for, jsonify, flash
+from functools import wraps
+from flask import Flask, render_template, request, redirect, url_for, jsonify, flash, abort
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import date, datetime, timedelta
@@ -81,6 +82,15 @@ login_manager.login_view = "login"
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
+
+
+def admin_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not current_user.is_authenticated or not getattr(current_user, "is_admin", False):
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated_function
 
 
 def get_month_data(month_string):
@@ -868,12 +878,59 @@ def edit_category(category_id):
     return redirect(url_for("categories"))
 
 
+# =========================================================
+# Panel Administratora
+# =========================================================
+
+@app.route("/admin")
+@login_required
+@admin_required
+def admin_panel():
+    users = User.query.order_by(User.id.asc()).all()
+    return render_template("admin.html", users=users)
+
+
+@app.route("/admin/delete-user/<int:user_id>", methods=["POST"])
+@login_required
+@admin_required
+def admin_delete_user(user_id):
+    if user_id == current_user.id:
+        flash("Nie możesz usunąć własnego konta administratora.")
+        return redirect(url_for("admin_panel"))
+
+    user_to_delete = db.session.get(User, user_id)
+    if not user_to_delete:
+        flash("Użytkownik nie istnieje.")
+        return redirect(url_for("admin_panel"))
+
+    # Usuwanie powiązanych danych użytkownika
+    Expense.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+    Budget.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+    Category.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+
+    username = user_to_delete.username
+    db.session.delete(user_to_delete)
+    db.session.commit()
+
+    flash(f"Użytkownik {username} oraz wszystkie jego dane zostały usunięte.")
+    return redirect(url_for("admin_panel"))
+
+
 with app.app_context():
     db.create_all()
 
     try:
         from sqlalchemy import text
+        # Automatyczne dodanie category_id do budget
         db.session.execute(text("ALTER TABLE budget ADD COLUMN category_id INTEGER REFERENCES category(id)"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+    try:
+        from sqlalchemy import text
+        # Automatyczne dodanie is_admin do user
+        db.session.execute(text("ALTER TABLE user ADD COLUMN is_admin BOOLEAN DEFAULT 0"))
         db.session.commit()
     except Exception:
         db.session.rollback()

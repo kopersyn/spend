@@ -29,6 +29,11 @@
             </div>
         </div>
         <div style="display: flex; gap: 0.5rem; align-items: center;">
+            {% if current_user.is_admin %}
+                <a href="{{ url_for('admin_panel') }}" class="button button-secondary" style="padding: 9px 12px; font-size: 14px;" title="Panel administratora">
+                    Admin 🛠️
+                </a>
+            {% endif %}
             <button type="button" class="theme-toggle-btn" id="theme-toggle" title="Zmień motyw">
                 🌓
             </button>
