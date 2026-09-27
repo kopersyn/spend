@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spend - Stałe wydatki</title>
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('spend_theme') || 
+                (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#111111">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Spend">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+</head>
+<body>
+<main class="app">
+    <header class="header">
+        <div>
+            <h1>Spend</h1>
+            <div class="header-user">
+                Cześć, {{ current_user.username }} 👋
+            </div>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            {% if current_user.is_admin %}
+                <a href="{{ url_for('admin_panel') }}" class="button button-secondary" style="padding: 9px 12px; font-size: 14px;" title="Panel administratora">
+                    Admin 🛠️
+                </a>
+            {% endif %}
+            <button type="button" class="theme-toggle-btn" id="theme-toggle" title="Zmień motyw">
+                🌓
+            </button>
+            <a href="{{ url_for('logout') }}" class="button button-secondary">
+                Wyloguj
+            </a>
+        </div>
+    </header>
+
+    <nav class="navigation">
+        <a href="{{ url_for('index') }}">Dashboard</a>
+        <a href="{{ url_for('subscriptions') }}" class="active">Subskrypcje</a>
+        <a href="{{ url_for('categories') }}">Kategorie</a>
+        <a href="{{ url_for('stats') }}">Statystyki</a>
+        <a href="{{ url_for('account') }}">Konto</a>
+    </nav>
+
+    <section class="dashboard">
+        <div class="card">
+            <h2>Dodaj stały wydatek</h2>
+            <form action="{{ url_for('add_subscription') }}" method="POST" style="display: flex; flex-direction: column; gap: 12px;">
+                <div class="form-group">
+                    <label for="sub-name">Nazwa usługi / wydatku</label>
+                    <input type="text" id="sub-name" name="name" placeholder="Np. Spotify, Netflix, Czynsz, Siłownia" required style="padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
+                </div>
+                
+                <div style="display: flex; gap: 10px;">
+                    <div class="form-group" style="flex: 2;">
+                        <label for="sub-amount">Kwota (zł)</label>
+                        <input type="number" id="sub-amount" step="0.01" min="0.01" name="amount" placeholder="0,00" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
+                    </div>
+
+                    <div class="form-group" style="flex: 1;">
+                        <label for="sub-day">Dzień rozliczenia</label>
+                        <input type="number" id="sub-day" min="1" max="31" name="billing_day" value="1" placeholder="1-31" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="sub-category">Kategoria</label>
+                    <select id="sub-category" name="category" required style="padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
+                        {% for cat in categories %}
+                            <option value="{{ cat.id }}">{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <button type="submit" class="button" style="margin-top: 6px;">Dodaj stały wydatek</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Twoje subskrypcje</h2>
+            <div class="expense-list">
+                {% for sub in subscriptions %}
+                    <div class="expense" style="display: flex; justify-content: space-between; align-items: center;">
+                        <div class="expense-info">
+                            <div class="expense-description" style="{% if not sub.is_active %}text-decoration: line-through; opacity: 0.6;{% endif %}">
+                                {{ sub.name }} · <strong>{{ "%.2f"|format(sub.amount) }} zł</strong>
+                            </div>
+                            <div class="expense-meta">
+                                Rozliczenie: {{ sub.billing_day }}. dzień miesiąca · {{ sub.category.name }}
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 6px;">
+                            <form action="{{ url_for('toggle_subscription', sub_id=sub.id) }}" method="POST">
+                                <button type="submit" class="button button-secondary" style="padding: 6px 10px; font-size: 12px;">
+                                    {{ "Wyłącz" if sub.is_active else "Włącz" }}
+                                </button>
+                            </form>
+                            <form action="{{ url_for('delete_subscription', sub_id=sub.id) }}" method="POST" onsubmit="return confirm('Usunąć tę subskrypcję?');">
+                                <button type="submit" class="button button-danger" style="padding: 6px 10px; font-size: 12px;">✕</button>
+                            </form>
+                        </div>
+                    </div>
+                {% else %}
+                    <p style="color: var(--muted); text-align: center; margin: 16px 0;">Brak zdefiniowanych stałych wydatków.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</main>
+
+<nav class="mobile-navigation">
+    <a href="{{ url_for('index') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">⌂</span>
+        <span>Dashboard</span>
+    </a>
+
+    <a href="{{ url_for('subscriptions') }}" class="mobile-navigation-item active">
+        <span class="mobile-navigation-icon">⟳</span>
+        <span>Stałe</span>
+    </a>
+
+    <a href="{{ url_for('categories') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">▦</span>
+        <span>Kategorie</span>
+    </a>
+
+    <a href="{{ url_for('stats') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">◔</span>
+        <span>Statystyki</span>
+    </a>
+
+    <a href="{{ url_for('account') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">●</span>
+        <span>Konto</span>
+    </a>
+</nav>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const themeToggleBtn = document.getElementById("theme-toggle");
+        if (themeToggleBtn) {
+            themeToggleBtn.addEventListener("click", () => {
+                const currentTheme = document.documentElement.getAttribute("data-theme") || "dark";
+                const newTheme = currentTheme === "dark" ? "light" : "dark";
+                document.documentElement.setAttribute("data-theme", newTheme);
+                localStorage.setItem("spend_theme", newTheme);
+            });
+        }
+    });
+</script>
+</body>
+</html>

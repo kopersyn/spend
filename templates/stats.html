@@ -41,6 +41,7 @@
 
     <nav class="navigation">
         <a href="{{ url_for('index') }}">Dashboard</a>
+        <a href="{{ url_for('subscriptions') }}">Subskrypcje</a>
         <a href="{{ url_for('categories') }}">Kategorie</a>
         <a href="{{ url_for('stats') }}">Statystyki</a>
         <a href="{{ url_for('account') }}">Konto</a>
@@ -236,17 +237,18 @@
         <span class="mobile-navigation-icon">⌂</span>
         <span>Dashboard</span>
     </a>
-
+    <a href="{{ url_for('subscriptions') }}" class="mobile-navigation-item">
+        <span class="mobile-navigation-icon">⟳</span>
+        <span>Stałe</span>
+    </a>
     <a href="{{ url_for('categories') }}" class="mobile-navigation-item">
         <span class="mobile-navigation-icon">▦</span>
         <span>Kategorie</span>
     </a>
-
     <a href="{{ url_for('stats') }}" class="mobile-navigation-item active">
         <span class="mobile-navigation-icon">◔</span>
         <span>Statystyki</span>
     </a>
-
     <a href="{{ url_for('account') }}" class="mobile-navigation-item">
         <span class="mobile-navigation-icon">●</span>
         <span>Konto</span>

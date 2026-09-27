@@ -1,3 +1,9 @@
+## 1.0.11
+- Obsługa stałych wydatków (Subskrypcje): Dodano dedykowaną sekcję do zarządzania comiesięcznymi opłatami (np. serwisy streamingowe, rachunki, karnety).
+- Automatyczne rozliczanie w wybranym dniu: Wydatki generują się automatycznie dopiero w ustalonym dniu rozliczenia, bez naliczania kosztów na zapas dla przyszłych dat.
+- Zarządzanie aktywnością: Możliwość szybkiego włączania, wyłączania oraz usuwania subskrypcji bez konieczności kasowania powiązanej historii.
+
+
 ## 1.0.10
 - Dodano panel administratora z możliwością przeglądania zarejestrowanych kont oraz usuwania nieaktywnych użytkowników wraz z ich danymi.
 - Dodano opcję bezpośredniej zmiany hasła dowolnemu użytkownikowi z poziomu panelu admina.

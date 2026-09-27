@@ -38,6 +38,13 @@ class User(UserMixin, db.Model):
         lazy=True
     )
 
+    subscriptions = db.relationship(
+        'Subscription', 
+        backref='user', 
+        lazy=True, 
+        cascade='all, delete-orphan'
+    )
+
 
 class Category(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -133,3 +140,16 @@ class Budget(db.Model):
         "Category",
         backref="budgets"
     )
+
+
+class Subscription(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    amount = db.Column(db.Float, nullable=False)
+    billing_day = db.Column(db.Integer, default=1)  # dzień miesiąca (1-31)
+    is_active = db.Column(db.Boolean, default=True)
+
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    category_id = db.Column(db.Integer, db.ForeignKey('category.id'), nullable=False)
+
+    category = db.relationship('Category', lazy=True)

@@ -9,13 +9,13 @@ from collections import defaultdict
 from dotenv import load_dotenv
 import markdown
 
-from models import db, User, Category, Expense, Budget
+from models import db, User, Category, Expense, Budget, Subscription
 
 load_dotenv()
 
 app = Flask(__name__)
 
-APP_VERSION = "1.0.10"
+APP_VERSION = "1.0.11"
 
 @app.context_processor
 def override_url_for():
@@ -60,6 +60,53 @@ def inject_app_version():
         "current_year": date.today().year,
         "app_changelog_html": get_current_changelog_html(APP_VERSION)
     }
+
+def sync_monthly_subscriptions(user_id, year, month):
+    """
+    Automatycznie tworzy wpisy Expense dla aktywnych subskrypcji.
+    Wydatek wpada dopiero w zadanym dniu rozliczeniowym (billing_day).
+    """
+    active_subs = Subscription.query.filter_by(user_id=user_id, is_active=True).all()
+    if not active_subs:
+        return
+
+    today = date.today()
+
+    # Jeśli przeglądamy miesiąc z przyszłości, nie dodajemy jeszcze nic
+    if (year > today.year) or (year == today.year and month > today.month):
+        return
+
+    _, last_day = monthrange(year, month)
+
+    for sub in active_subs:
+        # Zabezpieczenie na dni miesiąca (np. 31 w lutym przypisze 28/29)
+        day = min(sub.billing_day, last_day)
+
+        # Jeśli to bieżący miesiąc, a dzień rozliczenia jeszcze NIE nadszedł – pomijamy
+        if year == today.year and month == today.month and today.day < day:
+            continue
+
+        sub_date = date(year, month, day)
+
+        # Sprawdzamy czy wydatek z tej subskrypcji już został wygenerowany w tym miesiącu
+        existing = Expense.query.filter(
+            Expense.user_id == user_id,
+            Expense.description == f"Subskrypcja: {sub.name}",
+            Expense.date >= date(year, month, 1),
+            Expense.date <= date(year, month, last_day)
+        ).first()
+
+        if not existing:
+            expense = Expense(
+                amount=sub.amount,
+                description=f"Subskrypcja: {sub.name}",
+                date=sub_date,
+                category_id=sub.category_id,
+                user_id=user_id
+            )
+            db.session.add(expense)
+
+    db.session.commit()
 
 
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "domyslny-klucz-deweloperski")
@@ -120,6 +167,10 @@ def get_month_data(month_string):
             monthrange(year, month)[1]
         )
 
+    # 1. Automatyczne dołożenie comiesięcznych subskrypcji dla wybranego miesiąca
+    sync_monthly_subscriptions(current_user.id, year, month)
+
+    # 2. Pobieramy wydatki (subskrypcje są już w bazie, więc od razu tu wpadną)
     expenses = Expense.query.filter(
         Expense.user_id == current_user.id,
         Expense.date >= start_date,
@@ -206,7 +257,6 @@ def get_month_data(month_string):
         "budget_percentage": budget_percentage,
         "categories_analysis": categories_analysis
     }
-
 
 @app.route("/sw.js")
 def service_worker():
@@ -873,6 +923,49 @@ def edit_category(category_id):
 
     return redirect(url_for("categories"))
 
+@app.route("/subscriptions")
+@login_required
+def subscriptions():
+    user_subs = Subscription.query.filter_by(user_id=current_user.id).order_by(Subscription.billing_day.asc()).all()
+    categories = Category.query.filter_by(user_id=current_user.id).order_by(Category.name).all()
+    total_monthly = sum(s.amount for s in user_subs if s.is_active)
+    return render_template("subscriptions.html", subscriptions=user_subs, categories=categories, total_monthly=total_monthly)
+
+@app.route("/add-subscription", methods=["POST"])
+@login_required
+def add_subscription():
+    name = request.form["name"].strip()
+    amount = float(request.form["amount"])
+    billing_day = int(request.form.get("billing_day", 1))
+    category_id = int(request.form["category"])
+
+    if name and amount > 0:
+        sub = Subscription(
+            name=name,
+            amount=amount,
+            billing_day=max(1, min(31, billing_day)),
+            category_id=category_id,
+            user_id=current_user.id
+        )
+        db.session.add(sub)
+        db.session.commit()
+    return redirect(url_for("subscriptions"))
+
+@app.route("/delete-subscription/<int:sub_id>", methods=["POST"])
+@login_required
+def delete_subscription(sub_id):
+    sub = Subscription.query.filter_by(id=sub_id, user_id=current_user.id).first_or_404()
+    db.session.delete(sub)
+    db.session.commit()
+    return redirect(url_for("subscriptions"))
+
+@app.route("/toggle-subscription/<int:sub_id>", methods=["POST"])
+@login_required
+def toggle_subscription(sub_id):
+    sub = Subscription.query.filter_by(id=sub_id, user_id=current_user.id).first_or_404()
+    sub.is_active = not sub.is_active
+    db.session.commit()
+    return redirect(url_for("subscriptions"))
 
 # =========================================================
 # Panel Administratora
