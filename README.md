@@ -1,41 +1,50 @@
-# Spend 💸
+# Spend
 
-Nowoczesna, lekka aplikacja internetowa (PWA) do monitorowania i zarządzania wydatkami osobistymi oraz budżetem domowym. Zaprojektowana z myślą o urządzeniach mobilnych (mobile-first), wyposażona w płynny interfejs użytkownika w stylu fintech oraz pełne wsparcie dla trybu ciemnego i jasnego[cite: 1, 2].
+Prosta i lekka aplikacja webowa (PWA) do monitorowania budżetu domowego oraz codziennych wydatków. Zbudowana z myślą o urządzeniach mobilnych, zoptymalizowana pod kątem szybkiego wprowadzania transakcji oraz pełnym wsparciem dla motywu jasnego i ciemnego.
 
----
+## Funkcje
 
-## ✨ Funkcjonalności
+- Śledzenie wydatków: Szybkie dodawanie transakcji z predefiniowanymi kwotami i klawiaturą numeryczną na smartfonach.
+- Budżet ogólny i kategoryzowany: Ustalanie limitów na cały miesiąc oraz osobno dla poszczególnych kategorii z wizualnymi paskami postępu.
+- Stałe wydatki (Subskrypcje): Moduł powtarzalnych opłat (czynsz, abonamenty, serwisy streamingowe) rozliczanych automatycznie w zadanym dniu miesiąca.
+- Panel administratora: Podgląd bazy użytkowników, bezpośrednie resetowanie haseł oraz usuwanie kont wraz z danymi powiązanymi.
+- Analiza i historia: Podsumowania kategorii, wykresy wydatków oraz zaawansowane filtry po dacie i kwocie.
+- Progresywna Aplikacja Webowa (PWA): Możliwość instalacji na ekranie głównym iOS i Androida.
+- Dziennik zmian: Wbudowane okno powiadomień prezentujące nowości po aktualizacji aplikacji.
 
-- **Zarządzanie budżetem miesięcznym:** Ustalanie ogólnego limitu miesięcznego oraz dynamiczny wskaźnik zdrowia budżetu (statusy: *W normie*, *Uwaga*, *Przekroczono limit*)[cite: 1, 2].
-- **Budżety kategorii:** Definiowanie niezależnych limitów wydatków na wybrane kategorie wraz z wizualnymi paskami postępu[cite: 1, 2].
-- **Szybkie dodawanie wydatków:** Modal dodawania z pastylkami szybkiego wyboru kwot (`+10 zł`, `+20 zł`, `+50 zł`, `+100 zł`) automatycznie sumującymi wartość.
-- **Dopasowanie mobilne:** Wymuszanie klawiatury numerycznej z separatorem dziesiętnym (`inputmode="decimal"`) na smartfonach[cite: 1].
-- **Statystyki i wykresy:** Przejrzysta analiza wydatków według kategorii na interaktywnym wykresie[cite: 1, 2].
-- **Filtrowanie i wyszukiwanie:** Wyszukiwarka transakcji oraz zaawansowane filtry po kategoriach, zakresie dat i przedziałach kwot[cite: 1].
-- **Tryb ciemny / jasny:** Automatyczne wykrywanie preferencji systemowych z możliwością ręcznego przełączenia jednym kliknięciem[cite: 1, 2].
-- **Zoptymalizowane PWA:** Gotowe do dodania do ekranu głównego telefonu (iOS / Android)[cite: 1].
-- **Okienko aktualizacji (Changelog):** Informowanie użytkownika o nowościach w kolejnych wydaniach z możliwością przewijania listy zmian[cite: 1, 2].
+## Stos technologiczny
 
----
+- Backend: Python 3, Flask, SQLAlchemy (SQLite), Flask-Login
+- Frontend: HTML5, CSS (CSS Variables), Jinja2, Chart.js
+- Deployment: Docker, Docker Compose (TrueNAS SCALE / Linux)
 
-## 🛠️ Stos technologiczny
-
-- **Backend:** Python (Flask, Flask-Login, SQLAlchemy / SQLite)[cite: 1]
-- **Frontend:** Jinja2 Templates, semantyczny HTML5, nowoczesny CSS (Custom Variables, Flexbox, CSS Grid)[cite: 1, 2]
-- **Interaktywność:** Vanilla JavaScript (ES6+), Chart.js[cite: 1]
-- **PWA:** Web App Manifest, Service Worker[cite: 1]
-
----
-
-## 🚀 Uruchomienie lokalne
+## Uruchomienie lokalne
 
 ### Wymagania
+
 - Python 3.10+
-- `pip` oraz środowisko wirtualne (zalecane)
+- pip oraz wirtualne środowisko (venv)
 
-### Instalacja krok po kroku
+### Konfiguracja
 
-1. **Sklonuj repozytorium:**
-   ```bash
-   git clone [https://github.com/kopersyn/spend.git](https://github.com/kopersyn/spend.git)
+1. Sklonuj repozytorium:
+   git clone https://github.com/kopersyn/spend.git
    cd spend
+
+2. Utwórz i aktywuj środowisko:
+   python3 -m venv venv
+   source venv/bin/activate
+
+3. Zainstaluj biblioteki:
+   pip install -r requirements.txt
+
+4. Uruchom serwer:
+   python app.py
+
+Aplikacja domyślnie startuje pod adresem http://localhost:5000.
+
+## Docker
+
+Uruchomienie w tle przez Docker Compose:
+
+docker compose up -d --build
