@@ -1,6 +1,6 @@
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
-from datetime import datetime
+from datetime import date, datetime
 
 db = SQLAlchemy()
 
@@ -147,6 +147,8 @@ class Subscription(db.Model):
     name = db.Column(db.String(120), nullable=False)
     amount = db.Column(db.Float, nullable=False)
     billing_day = db.Column(db.Integer, default=1)  # dzień miesiąca (1-31)
+    interval_months = db.Column(db.Integer, default=1)  # 1 = miesięcznie, 12 = rocznie, 24 = 2 lata, N = custom
+    start_date = db.Column(db.Date, nullable=False, default=date.today)
     is_active = db.Column(db.Boolean, default=True)
 
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)

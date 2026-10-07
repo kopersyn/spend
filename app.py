@@ -15,7 +15,7 @@ load_dotenv()
 
 app = Flask(__name__)
 
-APP_VERSION = "1.0.11"
+APP_VERSION = "1.0.12"
 
 @app.context_processor
 def override_url_for():
@@ -62,6 +62,55 @@ def inject_app_version():
     }
 
 def sync_monthly_subscriptions(user_id, year, month):
+    active_subs = Subscription.query.filter_by(user_id=user_id, is_active=True).all()
+    if not active_subs:
+        return
+
+    today = date.today()
+
+    # Przyszłe miesiące pomijamy
+    if (year > today.year) or (year == today.year and month > today.month):
+        return
+
+    _, last_day = monthrange(year, month)
+
+    for sub in active_subs:
+        # Obliczamy różnicę miesięcy od daty rozpoczęcia
+        start_year = sub.start_date.year
+        start_month = sub.start_date.month
+
+        months_diff = (year - start_year) * 12 + (month - start_month)
+
+        # Jeśli badany miesiąc jest przed startem subskrypcji lub nie wypada w danym cyklu:
+        if months_diff < 0 or (months_diff % sub.interval_months != 0):
+            continue
+
+        day = min(sub.billing_day, last_day)
+
+        # Jeśli to bieżący miesiąc i dzień rozliczenia jeszcze nie nadszedł
+        if year == today.year and month == today.month and today.day < day:
+            continue
+
+        sub_date = date(year, month, day)
+
+        existing = Expense.query.filter(
+            Expense.user_id == user_id,
+            Expense.description == f"Subskrypcja: {sub.name}",
+            Expense.date >= date(year, month, 1),
+            Expense.date <= date(year, month, last_day)
+        ).first()
+
+        if not existing:
+            expense = Expense(
+                amount=sub.amount,
+                description=f"Subskrypcja: {sub.name}",
+                date=sub_date,
+                category_id=sub.category_id,
+                user_id=user_id
+            )
+            db.session.add(expense)
+
+    db.session.commit()
     """
     Automatycznie tworzy wpisy Expense dla aktywnych subskrypcji.
     Wydatek wpada dopiero w zadanym dniu rozliczeniowym (billing_day).
@@ -938,12 +987,26 @@ def add_subscription():
     amount = float(request.form["amount"])
     billing_day = int(request.form.get("billing_day", 1))
     category_id = int(request.form["category"])
+    
+    interval_type = request.form.get("interval_type", "1")
+    if interval_type == "custom":
+        interval_months = int(request.form.get("custom_interval_months", 1))
+    else:
+        interval_months = int(interval_type)
+
+    start_date_str = request.form.get("start_date")
+    if start_date_str:
+        start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
+    else:
+        start_date = date.today()
 
     if name and amount > 0:
         sub = Subscription(
             name=name,
             amount=amount,
             billing_day=max(1, min(31, billing_day)),
+            interval_months=max(1, interval_months),
+            start_date=start_date,
             category_id=category_id,
             user_id=current_user.id
         )
@@ -1039,6 +1102,20 @@ with app.app_context():
     try:
         from sqlalchemy import text
         db.session.execute(text("ALTER TABLE user ADD COLUMN is_admin BOOLEAN DEFAULT 0"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+    try:
+        from sqlalchemy import text
+        db.session.execute(text("ALTER TABLE subscription ADD COLUMN interval_months INTEGER DEFAULT 1"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+    try:
+        from sqlalchemy import text
+        db.session.execute(text("ALTER TABLE subscription ADD COLUMN start_date DATE DEFAULT CURRENT_DATE"))
         db.session.commit()
     except Exception:
         db.session.rollback()

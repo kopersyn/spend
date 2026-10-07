@@ -57,7 +57,7 @@
             <form action="{{ url_for('add_subscription') }}" method="POST" style="display: flex; flex-direction: column; gap: 12px;">
                 <div class="form-group">
                     <label for="sub-name">Nazwa usługi / wydatku</label>
-                    <input type="text" id="sub-name" name="name" placeholder="Np. Spotify, Netflix, Czynsz, Siłownia" required style="padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
+                    <input type="text" id="sub-name" name="name" placeholder="Np. Spotify, Domena, Ubezpieczenie" required style="padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
                 </div>
                 
                 <div style="display: flex; gap: 10px;">
@@ -72,13 +72,37 @@
                     </div>
                 </div>
 
-                <div class="form-group">
-                    <label for="sub-category">Kategoria</label>
-                    <select id="sub-category" name="category" required style="padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
-                        {% for cat in categories %}
-                            <option value="{{ cat.id }}">{{ cat.name }}</option>
-                        {% endfor %}
-                    </select>
+                <div style="display: flex; gap: 10px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="sub-interval">Częstotliwość</label>
+                        <select id="sub-interval" name="interval_type" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
+                            <option value="1">Co miesiąc</option>
+                            <option value="12">Co rok</option>
+                            <option value="24">Co 2 lata</option>
+                            <option value="custom">Niestandardowy...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="custom-interval-wrapper" style="flex: 1; display: none;">
+                        <label for="custom-interval">Co ile miesięcy?</label>
+                        <input type="number" id="custom-interval" min="1" max="120" name="custom_interval_months" value="3" placeholder="Np. 3, 6" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="sub-category">Kategoria</label>
+                        <select id="sub-category" name="category" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
+                            {% for cat in categories %}
+                                <option value="{{ cat.id }}">{{ cat.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="flex: 1;">
+                        <label for="sub-start-date">Pierwsza płatność od</label>
+                        <input type="date" id="sub-start-date" name="start_date" value="{{ today }}" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
+                    </div>
                 </div>
 
                 <button type="submit" class="button" style="margin-top: 6px;">Dodaj stały wydatek</button>
@@ -95,7 +119,17 @@
                                 {{ sub.name }} · <strong>{{ "%.2f"|format(sub.amount) }} zł</strong>
                             </div>
                             <div class="expense-meta">
-                                Rozliczenie: {{ sub.billing_day }}. dzień miesiąca · {{ sub.category.name }}
+                                Rozliczenie: {{ sub.billing_day }}. dzień · 
+                                {% if sub.interval_months == 1 %}
+                                    co miesiąc
+                                {% elif sub.interval_months == 12 %}
+                                    co rok
+                                {% elif sub.interval_months == 24 %}
+                                    co 2 lata
+                                {% else %}
+                                    co {{ sub.interval_months }} mies.
+                                {% endif %}
+                                · {{ sub.category.name }}
                             </div>
                         </div>
                         <div style="display: flex; gap: 6px;">
@@ -146,6 +180,7 @@
 
 <script>
     document.addEventListener("DOMContentLoaded", () => {
+        // Przełączanie motywu
         const themeToggleBtn = document.getElementById("theme-toggle");
         if (themeToggleBtn) {
             themeToggleBtn.addEventListener("click", () => {
@@ -153,6 +188,20 @@
                 const newTheme = currentTheme === "dark" ? "light" : "dark";
                 document.documentElement.setAttribute("data-theme", newTheme);
                 localStorage.setItem("spend_theme", newTheme);
+            });
+        }
+
+        // Pokazywanie/ukrywanie pola customowego interwału
+        const intervalSelect = document.getElementById("sub-interval");
+        const customWrapper = document.getElementById("custom-interval-wrapper");
+
+        if (intervalSelect && customWrapper) {
+            intervalSelect.addEventListener("change", (e) => {
+                if (e.target.value === "custom") {
+                    customWrapper.style.display = "block";
+                } else {
+                    customWrapper.style.display = "none";
+                }
             });
         }
     });
