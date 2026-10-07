@@ -15,7 +15,7 @@ load_dotenv()
 
 app = Flask(__name__)
 
-APP_VERSION = "1.0.12"
+APP_VERSION = "1.0.13"
 
 @app.context_processor
 def override_url_for():
@@ -1092,30 +1092,29 @@ def admin_change_password(user_id):
 with app.app_context():
     db.create_all()
 
+    from sqlalchemy import text
+
     try:
-        from sqlalchemy import text
         db.session.execute(text("ALTER TABLE budget ADD COLUMN category_id INTEGER REFERENCES category(id)"))
         db.session.commit()
     except Exception:
         db.session.rollback()
 
     try:
-        from sqlalchemy import text
         db.session.execute(text("ALTER TABLE user ADD COLUMN is_admin BOOLEAN DEFAULT 0"))
         db.session.commit()
     except Exception:
         db.session.rollback()
 
     try:
-        from sqlalchemy import text
         db.session.execute(text("ALTER TABLE subscription ADD COLUMN interval_months INTEGER DEFAULT 1"))
         db.session.commit()
     except Exception:
         db.session.rollback()
 
     try:
-        from sqlalchemy import text
-        db.session.execute(text("ALTER TABLE subscription ADD COLUMN start_date DATE DEFAULT CURRENT_DATE"))
+        # SQLite akceptuje domyślną stałą wartość tekstową:
+        db.session.execute(text("ALTER TABLE subscription ADD COLUMN start_date DATE DEFAULT '2026-01-01'"))
         db.session.commit()
     except Exception:
         db.session.rollback()
